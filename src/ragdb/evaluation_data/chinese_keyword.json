@@ -1,0 +1,39 @@
+{
+  "name": "ragdb-chinese-keyword-v1",
+  "description": "根据 RAGDB 使用指南和本地实现改写的标注资料，包含中文长问、精确术语及无答案对照题。",
+  "documents": [
+    {"id": "backup", "text": "全库备份导出 ZIP 文件。恢复位置必须是尚不存在的目录，校验文件时逐项检查 SHA256 和 SQLite 完整性。备份含资料正文、向量、会话与学习产物，模型缓存和库外的原始资料不随备份复制。"},
+    {"id": "rebuild", "text": "更换嵌入模型后，点击重建并切换。程序先写入新的向量命名空间，然后验证各非空集合的可查询性。校验失败或用户取消时，继续使用旧活动索引。重建暂时暂停导入和删除。"},
+    {"id": "reader", "text": "Chroma 查询报告 Nothing found on disk 时，程序会用独立读取进程恢复读取环境。最多尝试一次，读取超时为 30 秒，仍失败就报告原错误。"},
+    {"id": "catalog", "text": "清理旧向量索引前先运行 ragdb index list-stale 预览名单。确认后才可用 clean-stale --preview-id 清理对应的旧命名空间，活动向量索引始终受保护。"},
+    {"id": "watch", "text": "目录监听使用防抖机制合并短时间内的重复文件事件。watch start 监视新增、修改、移动和删除；后续把文件变化同步到知识库。"},
+    {"id": "stream", "text": "问答流提前断开时，部分回答不会存入会话。点击停止后，需要等待当前检索或网络请求返回。服务明确拒绝流式协议时，可在回答下方选择非流式重试。"},
+    {"id": "session", "text": "切换当前知识集合只改变下一条问题的检索范围。当前会话的历史消息、引用和未发送草稿会保留，会话仍归档在原来的集合中。"},
+    {"id": "auth", "text": "桌面端注册先输入邮箱，收到邮件验证码并验证后再设置密码。验证码过期可以重新发送。账号认证与模型连接是独立流程。"},
+    {"id": "ocr", "text": "扫描版 PDF 的文字层不足时，程序可用 Tesseract 进行 OCR。需配置可执行文件和语言包，解析所得切片保留对应页码。"},
+    {"id": "filter", "text": "桌面检索可以按标签、课程、作者和日期范围筛选。多个标签必须同时匹配，开始与结束日期包含在范围内，无日期的资料不匹配日期筛选。"},
+    {"id": "file_retry", "text": "资料首次导入失败后，修复模型或解析环境再导入同一个文件。没有活动切片的来源不会被未变化去重跳过，后续可重新进入索引。"},
+    {"id": "benchmark", "text": "ragdb evaluate run 导出检索评估报告。--offline 使用离线哈希嵌入，既有集合评估需要账号验证和标注文件。报告含 Recall@3、MRR 和分阶段候选排名。"}
+  ],
+  "queries": [
+    {"id": "long_backup", "query": "想把知识库搬家，恢复位置已经有个目录了，还得检查资料完整性，应该怎么处理？", "relevant": {"backup": 1}},
+    {"id": "long_rebuild", "query": "如果换了嵌入模型之后验证没有通过，什么时候切换向量命名空间，旧的活动索引还能检索吗？", "relevant": {"rebuild": 1}},
+    {"id": "long_catalog", "query": "重建以后磁盘里还有旧向量索引，请问怎样先预览再确认清理，同时保护当前活动索引？", "relevant": {"catalog": 1}},
+    {"id": "long_watch", "query": "目录监听中短时间反复修改同一文件，程序有没有办法通过防抖合并重复事件？", "relevant": {"watch": 1}},
+    {"id": "long_stream", "query": "生成过程中点击停止或网络提前断开，部分回答是否会保存到会话里，停止后要等多久？", "relevant": {"stream": 1}},
+    {"id": "long_session", "query": "问答时切换知识集合以后，我原来的历史消息和未发送草稿会怎样，下一次提问在哪检索？", "relevant": {"session": 1}},
+    {"id": "long_auth", "query": "注册的时候邮件验证码过期了，重新发送以后是先验证邮箱还是先设置密码？", "relevant": {"auth": 1}},
+    {"id": "long_ocr", "query": "扫描版 PDF 没有可用的文字层，想用 Tesseract 配合 OCR 保留页码，需要做什么？", "relevant": {"ocr": 1}},
+    {"id": "long_filter", "query": "检索时如果同时选两个标签还设了日期范围，多个标签和结束日期的匹配规则是什么？", "relevant": {"filter": 1}},
+    {"id": "long_retry", "query": "之前资料首次导入失败，修复解析环境后重新导入同一个文件，还会被去重跳过吗？", "relevant": {"file_retry": 1}},
+    {"id": "exact_reader", "query": "Nothing found on disk", "relevant": {"reader": 1}},
+    {"id": "exact_flag", "query": "clean-stale --preview-id", "relevant": {"catalog": 1}},
+    {"id": "exact_digest", "query": "SHA256", "relevant": {"backup": 1}},
+    {"id": "exact_metric", "query": "Recall@3", "relevant": {"benchmark": 1}},
+    {"id": "negative_code", "query": "Chroma 出现 ERR_VAULT_9831 时是否需要独立读取进程？", "expect_no_answer": true},
+    {"id": "negative_cloud", "query": "全库备份能否自动上传到阿里云 OSS 并加密？", "expect_no_answer": true},
+    {"id": "negative_weather", "query": "请问下周成都的气温和降雨概率分别是多少？", "expect_no_answer": true},
+    {"id": "negative_train", "query": "怎么查询杭州到上海的最早高铁班次？", "expect_no_answer": true},
+    {"id": "negative_hard", "query": "全库备份自动增量保留周期是几天？", "expect_no_answer": true}
+  ]
+}

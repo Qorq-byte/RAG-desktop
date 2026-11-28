@@ -1,5 +1,8 @@
 """Source-level ranked retrieval metrics and reproducible query reports."""
 
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
 import hashlib
 import json
 import math
@@ -7,6 +10,18 @@ from pathlib import Path
 import re
 import statistics
 import time
+
+from ragdb.application.evidence import EvidencePolicy, select_evidence
+from ragdb.domain.errors import RagdbError, StorageError
+from ragdb.domain.models import SearchHit
+
+
+@dataclass(frozen=True)
+class DiagnosticQuery:
+    hits: Sequence[SearchHit]
+    ranked_chunks: dict[str, list[dict]]
+    stage_latency_ms: dict[str, float]
+    evidence_decision: dict | None = None
 
 
 def ranking_metrics(ranked: list[str], relevant: dict[str, float], k: int) -> dict:
@@ -23,33 +38,198 @@ def ranking_metrics(ranked: list[str], relevant: dict[str, float], k: int) -> di
             "ndcg": dcg / idcg}
 
 
-def evaluate(dataset: dict, search, *, k=3, min_recall=0.8, min_mrr=0.75) -> dict:
+def _labelled_queries(dataset: dict) -> list[tuple[dict, dict[str, float]]]:
     queries = dataset.get("queries", [])
     if not queries or len({item["id"] for item in queries}) != len(queries):
         raise ValueError("评估集需要非空查询和唯一查询ID。")
-    results = []
+    labelled = []
     for query in queries:
         if not query["query"].strip():
             raise ValueError("查询不能为空。")
-        relevant = {key: float(value) for key, value in query["relevant"].items()}
-        ranking_metrics([], relevant, k)  # Validate before invoking a model.
+        relevant = {key: float(value) for key, value in query.get("relevant", {}).items()}
+        if query.get("expect_no_answer") is True:
+            if relevant:
+                raise ValueError("无答案题的 relevant 必须为空。")
+        else:
+            ranking_metrics([], relevant, 1)
+        labelled.append((query, relevant))
+    if not any(relevant for _, relevant in labelled):
+        raise ValueError("检索评估至少需要一条有相关资料标注的题目。")
+    return labelled
+
+
+def _source_key(metadata, uri: str) -> str:
+    return str(metadata.get("evaluation_id", uri))
+
+
+def _latency_summary(values: Sequence[float]) -> dict[str, float]:
+    ordered = sorted(values)
+    return {"mean": statistics.mean(ordered), "p95": ordered[math.ceil(.95 * len(ordered)) - 1]}
+
+
+def evaluate(dataset: dict, search, *, k=3, min_recall=.8, min_mrr=.75, index: dict | None = None) -> dict:
+    if k < 1:
+        raise ValueError("K必须为正。")
+    cutoffs = sorted({1, 3, 5, 10, k})
+    results, positives, negatives = [], [], []
+    stage_recall, stage_times = {}, {}
+    diagnoses = Counter()
+    for query, relevant in _labelled_queries(dataset):
         started = time.perf_counter()
-        hits = search(query["query"], query.get("filters"))
+        result = search(query["query"], query.get("filters"))
         elapsed = (time.perf_counter() - started) * 1000
-        ranked = [str(hit.metadata.get("evaluation_id", hit.source_uri)) for hit in hits]
-        results.append({"id": query["id"], "query": query["query"],
-            "ranked_sources": list(dict.fromkeys(ranked))[:k], "relevant": relevant,
-            "latency_ms": round(elapsed, 3), **ranking_metrics(ranked, relevant, k)})
-    means = {name: statistics.mean(row[name] for row in results) for name in ("recall", "mrr", "ndcg")}
-    latencies = sorted(row["latency_ms"] for row in results)
+        traced = isinstance(result, DiagnosticQuery)
+        hits = result.hits if traced else result
+        ranked = list(dict.fromkeys(_source_key(hit.metadata, hit.source_uri) for hit in hits))
+        row = {"id": query["id"], "query": query["query"],
+            "ranked_sources": ranked[:k], "relevant": relevant,
+            "latency_ms": round(elapsed, 3)}
+        if query.get("filters"):
+            row["filters"] = query["filters"]
+        if relevant:
+            row["metrics_at_k"] = {str(n): ranking_metrics(ranked, relevant, n) for n in cutoffs}
+            row.update(row["metrics_at_k"][str(k)])
+            positives.append(row)
+        else:
+            row["expect_no_answer"] = True
+            negatives.append(row)
+        if traced:
+            row["ranked_chunks"] = result.ranked_chunks
+            row["stage_latency_ms"] = result.stage_latency_ms
+            if result.evidence_decision is not None:
+                row["evidence_decision"] = result.evidence_decision
+            for stage, duration in result.stage_latency_ms.items():
+                stage_times.setdefault(stage, []).append(duration)
+            if relevant:
+                stage_sources = {name: {item["source"] for item in items}
+                                 for name, items in result.ranked_chunks.items()}
+                for name, labels in stage_sources.items():
+                    stage_recall.setdefault(name, []).append(len(labels & relevant.keys()) / len(relevant))
+                if index is not None:
+                    row["diagnosis"] = {label: _diagnose(label, index, stage_sources) for label in relevant}
+                    diagnoses.update(row["diagnosis"].values())
+        results.append(row)
+    metrics_at_k = {str(n): {metric: statistics.mean(row["metrics_at_k"][str(n)][metric] for row in positives)
+                            for metric in ("recall", "mrr", "ndcg")} for n in cutoffs}
+    means = metrics_at_k[str(k)]
     digest = hashlib.sha256(json.dumps(dataset, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-    return {"dataset": dataset.get("name", "custom"), "dataset_sha256": digest,
+    report = {"dataset": dataset.get("name", "custom"), "dataset_sha256": digest,
         "unit": "source (deduplicated in returned candidate order)", "k": k,
-        "query_count": len(results), "metrics": means,
-        "latency_ms": {"mean": statistics.mean(latencies), "p95": latencies[math.ceil(.95 * len(latencies)) - 1]},
+        "query_count": len(results), "metrics": means, "metrics_at_k": metrics_at_k,
+        "latency_ms": _latency_summary([row["latency_ms"] for row in results]),
         "thresholds": {"recall": min_recall, "mrr": min_mrr},
         "passed": means["recall"] >= min_recall and means["mrr"] >= min_mrr,
         "queries": results}
+    if stage_recall:
+        report["stage_recall"] = {name: statistics.mean(values) for name, values in stage_recall.items()}
+        report["stage_latency_ms"] = {name: _latency_summary(values) for name, values in stage_times.items()}
+    if index is not None:
+        report["index"] = index
+        report["diagnosis_counts"] = dict(diagnoses)
+    decisions = Counter(row["evidence_decision"]["reason"] for row in results if "evidence_decision" in row)
+    if decisions:
+        report["evidence_decision_counts"] = dict(decisions)
+    if negatives:
+        report["no_answer_queries"] = {"count": len(negatives),
+            "with_retrieved_results": sum(bool(row["ranked_sources"]) for row in negatives)}
+        if all("ranked_chunks" in row for row in negatives):
+            report["no_answer_queries"]["with_prompt_evidence"] = sum(bool(row["ranked_chunks"]["evidence"]) for row in negatives)
+            if all("keyword" in row["ranked_chunks"] for row in negatives):
+                report["no_answer_queries"]["with_keyword_candidates"] = sum(
+                    bool(row["ranked_chunks"]["keyword"]) for row in negatives
+                )
+    return report
+
+
+def _diagnose(label: str, index: dict, stages: dict[str, set[str]]) -> str:
+    coverage = index.get(label, {})
+    if not (coverage.get("keyword_chunks") or coverage.get("vector_chunks")):
+        return "not_indexed"
+    if label not in stages["fusion"]:
+        return "not_recalled"
+    if "rerank_input" in stages and label not in stages["rerank_input"]:
+        return "rerank_candidate_cutoff"
+    if label not in stages["results"]:
+        return "result_cutoff"
+    if label not in stages["evidence"]:
+        return "not_in_prompt"
+    return "in_prompt"
+
+
+def _index_coverage(database, collection_id, vectors) -> tuple[dict, str]:
+    key = (str(collection_id),)
+    with database.connect() as connection:
+        connection.execute("BEGIN")
+        chunks = connection.execute(
+            """SELECT c.id, s.uri, s.metadata_json FROM chunks c JOIN sources s ON c.source_id = s.id
+               WHERE c.collection_id = ? AND c.generation = s.current_generation
+               AND c.source_content_hash = s.content_hash ORDER BY c.id""", key,
+        ).fetchall()
+        keywords = {row[0] for row in connection.execute(
+            "SELECT chunk_id FROM chunks_fts WHERE collection_id = ?", key
+        )}
+    ids = [row["id"] for row in chunks]
+    if ids and not (vectors.directory / "chroma.sqlite3").is_file():
+        raise StorageError("活动向量数据库不存在，请先检查索引目录。")
+    embedded = vectors.present_chunk_ids(collection_id, ids) if ids else set()
+    coverage, snapshot = {}, []
+    for row in chunks:
+        chunk_id = row["id"]
+        label = _source_key(json.loads(row["metadata_json"]), row["uri"])
+        counts = coverage.setdefault(label, {"sqlite_chunks": 0, "keyword_chunks": 0, "vector_chunks": 0})
+        counts["sqlite_chunks"] += 1
+        has_keywords, has_vector = chunk_id in keywords, chunk_id in embedded
+        counts["keyword_chunks"] += has_keywords
+        counts["vector_chunks"] += has_vector
+        snapshot.append((chunk_id, label, has_keywords, has_vector))
+    digest = hashlib.sha256(json.dumps(snapshot, ensure_ascii=False).encode()).hexdigest()
+    return coverage, digest
+
+
+def _staged_report(dataset, settings, database, collection, service, *, k, min_recall, min_mrr) -> dict:
+    _labelled_queries(dataset)
+    index, snapshot = _index_coverage(database, collection.id, service.vector_store)
+    runtime_limit = service.result_top_k
+    service.result_top_k = max(k, runtime_limit)
+    provider = service.embedding_provider
+    policy = EvidencePolicy.for_embedding(settings.chat, provider)
+
+    def search(query, filters):
+        traces = []
+        hits = service.search(collection.id, query, filters, on_trace=traces.append)
+        trace, = traces
+        ranked_chunks = {stage: [{"source": _source_key(item.chunk.metadata, trace.sources[item.chunk.source_id].uri),
+                                  "chunk_id": item.chunk.id} for item in candidates]
+                         for stage, candidates in trace.stages.items()}
+        visible = hits[:runtime_limit]
+        ranked_chunks["results"] = [{"source": _source_key(hit.metadata, hit.source_uri), "chunk_id": hit.chunk_id,
+                                     "semantic_score": hit.scores.semantic, "keyword_match": hit.scores.keyword is not None}
+                                    for hit in visible]
+        started = time.perf_counter()
+        selection = select_evidence(visible, limit=settings.chat.evidence_limit,
+                                    character_budget=settings.chat.evidence_character_budget,
+                                    question=query, policy=policy)
+        elapsed = {**trace.elapsed_ms, "evidence": (time.perf_counter() - started) * 1000}
+        ranked_chunks["evidence"] = [{"source": _source_key(hit.metadata, hit.source_uri), "chunk_id": hit.chunk_id,
+                                      "characters": len(text)} for hit, text in selection.excerpts]
+        return DiagnosticQuery(hits, ranked_chunks, elapsed, {"reason": selection.reason,
+                               "similarity_rejected": selection.similarity_rejected})
+
+    report = evaluate(dataset, search, k=k, min_recall=min_recall, min_mrr=min_mrr, index=index)
+    if _index_coverage(database, collection.id, service.vector_store)[1] != snapshot:
+        raise StorageError("评估期间活动索引发生变化，请使用稳定的资料快照重试。")
+    report["embedding"] = {"provider": provider.provider_name, "model": provider.model_name}
+    report["index_snapshot_sha256"] = snapshot
+    report["retrieval"] = {
+        "vector_top_k": service.vector_top_k, "keyword_top_k": service.keyword_top_k,
+        "keyword_match": settings.retrieval.keyword_match,
+        "rrf_k": service.rrf_k, "result_top_k": runtime_limit, "evaluation_top_k": service.result_top_k,
+        "reranker": settings.rerank.model if service.reranker is not None else None,
+        "rerank_candidate_count": service.rerank_candidate_count if service.reranker is not None else None,
+        "evidence_limit": settings.chat.evidence_limit, "evidence_character_budget": settings.chat.evidence_character_budget,
+        "evidence_policy": settings.chat.evidence_policy, "evidence_min_semantic_score": policy.min_semantic_score,
+    }
+    return report
 
 
 class OfflineEmbedding:
@@ -70,13 +250,12 @@ class OfflineEmbedding:
         return result
 
 
-def _ingest_benchmark_document(ingestion, collection, directory: Path, document: dict) -> None:
+def _ingest_benchmark_document(ingestion, collection, directory: Path, document: dict):
     """Materialize only synthetic benchmark content inside its isolated library."""
     kind = document.get("format", "text")
     metadata = {**document.get("metadata", {}), "evaluation_id": document["id"]}
     if kind == "text":
-        ingestion.ingest_text(collection, document["text"], title=document["id"], metadata=metadata)
-        return
+        return ingestion.ingest_text(collection, document["text"], title=document["id"], metadata=metadata)
     if not re.fullmatch(r"[A-Za-z0-9_-]+", document["id"]):
         raise ValueError("文件评估资料 ID 只能包含字母、数字、下划线和连字符。")
     extension = {"markdown": ".md", "docx": ".docx", "pdf": ".pdf"}[kind]
@@ -103,19 +282,19 @@ def _ingest_benchmark_document(ingestion, collection, directory: Path, document:
                 page = pdf.new_page()
                 page.insert_text((72, 72), text)
             pdf.save(path)
-    ingestion.ingest_file(collection, path, metadata=metadata)
+    return ingestion.ingest_file(collection, path, metadata=metadata)
 
 
 def benchmark(dataset, settings, directory: Path, *, offline=False, k=3, min_recall=.8, min_mrr=.75):
     from ragdb.application.ingestion import LocalIngestionService
-    from ragdb.application.search import SearchService
+    from ragdb.domain.enums import TaskItemStatus
     from ragdb.domain.models import Collection
     from ragdb.infrastructure.chunking import StructuredChunker
     from ragdb.infrastructure.database import (SQLiteDatabase, SQLiteCollectionRepository,
-        SQLiteSourceRepository, SQLiteChunkRepository, SQLiteTaskRepository, SQLiteKeywordIndex)
+        SQLiteSourceRepository, SQLiteChunkRepository, SQLiteTaskRepository, SQLiteKeywordIndex, SQLiteGenerationRepository)
     from ragdb.infrastructure.embeddings import create_embedding_provider
-    from ragdb.infrastructure.parsers import ParserRegistry
     from ragdb.infrastructure.vectorstore import ChromaVectorStore
+    from ragdb.runtime import build_search_service, parser_registry_for
 
     documents = dataset.get("documents", [])
     identifiers = {item["id"] for item in documents}
@@ -123,7 +302,7 @@ def benchmark(dataset, settings, directory: Path, *, offline=False, k=3, min_rec
         raise ValueError("基准评估需要唯一的非空资料集。")
     if any(item.get("format", "text") not in {"text", "markdown", "docx", "pdf"} for item in documents):
         raise ValueError("评估资料格式只支持 text、markdown、docx 或 pdf。")
-    if any(not set(item["relevant"]) <= identifiers for item in dataset["queries"]):
+    if any(not relevant.keys() <= identifiers for _, relevant in _labelled_queries(dataset)):
         raise ValueError("查询标注引用了不存在的资料。")
     provider = OfflineEmbedding() if offline else create_embedding_provider(settings.embedding)
     database = SQLiteDatabase(directory / "ragdb.sqlite3")
@@ -131,16 +310,47 @@ def benchmark(dataset, settings, directory: Path, *, offline=False, k=3, min_rec
     collection = SQLiteCollectionRepository(database).create(Collection(name="isolated evaluation"))
     sources = SQLiteSourceRepository(database)
     keyword = SQLiteKeywordIndex(database)
+    chunks = SQLiteChunkRepository(database)
+    imports = {}
     with ChromaVectorStore(directory / "chroma", operation_scoped=True) as vectors:
-        ingestion = LocalIngestionService(sources, SQLiteChunkRepository(database), SQLiteTaskRepository(database),
-            ParserRegistry(), StructuredChunker(settings.chunking), keyword, provider, vectors)
+        ingestion = LocalIngestionService(sources, chunks, SQLiteTaskRepository(database),
+            parser_registry_for(settings), StructuredChunker(settings.chunking), keyword, provider, vectors,
+            SQLiteGenerationRepository(database, keyword.index_with_connection))
         for document in documents:
-            _ingest_benchmark_document(ingestion, collection, directory, document)
-        search = SearchService(provider, vectors, keyword, sources, result_top_k=max(k, settings.retrieval.result_top_k),
-            vector_top_k=settings.retrieval.vector_top_k, keyword_top_k=settings.retrieval.keyword_top_k,
-            rrf_k=settings.retrieval.rrf_k)
-        report = evaluate(dataset, lambda query, filters: search.search(collection.id, query, filters),
-                          k=k, min_recall=min_recall, min_mrr=min_mrr)
-    report["embedding"] = {"provider": provider.provider_name, "model": provider.model_name}
+            try:
+                result = _ingest_benchmark_document(ingestion, collection, directory, document)
+            except RagdbError as error:
+                imports[document["id"]] = {"status": "failed", "error_type": type(error).__name__}
+            else:
+                imports[document["id"]] = {"status": result.status.value, "chunks": result.chunk_count}
+                if result.status == TaskItemStatus.SKIPPED and result.message:
+                    imports[document["id"]]["reason"] = result.message
+        search = build_search_service(settings, database, provider, vectors, use_reranker=not offline)
+        report = _staged_report(dataset, settings, database, collection, search,
+                                k=k, min_recall=min_recall, min_mrr=min_mrr)
+    report["imports"] = imports
     report["scope"] = "offline pipeline smoke test" if offline else "fixed corpus model retrieval benchmark"
+    return report
+
+
+def evaluate_existing(dataset, settings, collection_name: str, *, k=3, min_recall=.8, min_mrr=.75):
+    from ragdb.infrastructure.database import SQLiteCollectionRepository, SQLiteDatabase
+    from ragdb.infrastructure.embeddings import create_embedding_provider
+    from ragdb.runtime import active_embedding_context, build_search_service
+
+    _labelled_queries(dataset)
+    path = settings.storage.data_dir / settings.storage.sqlite_filename
+    if not path.is_file():
+        raise StorageError("当前账号的知识库数据库不存在。")
+    database = SQLiteDatabase(path, read_only=True)
+    collection = SQLiteCollectionRepository(database).get_by_name(collection_name)
+    if collection is None:
+        raise ValueError("集合不存在。")
+    embedding, vectors, gate = active_embedding_context(settings, database)
+    with vectors:
+        search = build_search_service(settings, database, create_embedding_provider(embedding), vectors,
+                                      ensure_current=gate.ensure_current)
+        report = _staged_report(dataset, settings, database, collection, search,
+                                k=k, min_recall=min_recall, min_mrr=min_mrr)
+    report["scope"] = "existing library labelled queries"
     return report

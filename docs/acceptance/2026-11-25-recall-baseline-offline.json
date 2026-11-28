@@ -1,0 +1,4287 @@
+{
+  "dataset": "ragdb-learning-v1",
+  "dataset_sha256": "17eadffbdcf6318a6f59a138d1e8c08fdc6b2a95295ae8c251d2ee6bcbf5354e",
+  "unit": "source (deduplicated in returned candidate order)",
+  "k": 3,
+  "query_count": 16,
+  "metrics": {
+    "recall": 0.96875,
+    "mrr": 1.0,
+    "ndcg": 0.9891396660705349
+  },
+  "metrics_at_k": {
+    "1": {
+      "recall": 0.875,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    "3": {
+      "recall": 0.96875,
+      "mrr": 1.0,
+      "ndcg": 0.9891396660705349
+    },
+    "5": {
+      "recall": 0.96875,
+      "mrr": 1.0,
+      "ndcg": 0.9891396660705349
+    },
+    "10": {
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 0.9945698330352675
+    }
+  },
+  "latency_ms": {
+    "mean": 80.84975,
+    "p95": 113.201
+  },
+  "thresholds": {
+    "recall": 0.8,
+    "mrr": 0.75
+  },
+  "passed": true,
+  "queries": [
+    {
+      "id": "q01",
+      "query": "RAG 怎样减少回答幻觉并提供可核验依据？",
+      "ranked_sources": [
+        "rag",
+        "rebuild",
+        "rrf"
+      ],
+      "relevant": {
+        "rag": 1.0
+      },
+      "latency_ms": 93.643,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          }
+        ],
+        "results": [
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.3848340851306171,
+            "keyword_match": true
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.3781303763769847,
+            "keyword_match": false
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.37313831908388995,
+            "keyword_match": false
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.3717106347620143,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.3688725608211947,
+            "keyword_match": false
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.3639144658226528,
+            "keyword_match": false
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.36226855230739013,
+            "keyword_match": false
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "semantic_score": 0.36025924245137014,
+            "keyword_match": false
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "semantic_score": 0.3532863610520331,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.3471582923764797,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "characters": 53
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "characters": 63
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "characters": 57
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "characters": 54
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "characters": 48
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.05329999839887023,
+        "vector": 83.34720000857487,
+        "keyword": 5.065000033937395,
+        "fusion": 0.04409998655319214,
+        "evidence": 0.021799991372972727
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "rag": "in_prompt"
+      }
+    },
+    {
+      "id": "q02",
+      "query": "语义相近的文本如何转换成向量？",
+      "ranked_sources": [
+        "embedding",
+        "mrr",
+        "fts"
+      ],
+      "relevant": {
+        "embedding": 1.0
+      },
+      "latency_ms": 77.406,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          }
+        ],
+        "results": [
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.44358561044467926,
+            "keyword_match": true
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.40671013385359495,
+            "keyword_match": false
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.3907065164639096,
+            "keyword_match": false
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.3867035080934709,
+            "keyword_match": false
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.3806365507934413,
+            "keyword_match": false
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.3704653795208527,
+            "keyword_match": false
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "semantic_score": 0.36538769624771245,
+            "keyword_match": false
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.3553782803437396,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.3495498746474492,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.3488733907208151,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "characters": 53
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "characters": 57
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "characters": 48
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "characters": 63
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "characters": 59
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.22379995789378881,
+        "vector": 69.13210003403947,
+        "keyword": 4.183200013358146,
+        "fusion": 0.03539997851476073,
+        "evidence": 0.02300000051036477
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "embedding": "in_prompt"
+      }
+    },
+    {
+      "id": "q03",
+      "query": "检索精确错误码应该利用哪种索引？",
+      "ranked_sources": [
+        "fts",
+        "rag",
+        "rebuild"
+      ],
+      "relevant": {
+        "fts": 1.0
+      },
+      "latency_ms": 77.503,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          }
+        ],
+        "results": [
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.40535679709385847,
+            "keyword_match": true
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.4074489955808491,
+            "keyword_match": false
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.38105908395275173,
+            "keyword_match": false
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.36975962781991806,
+            "keyword_match": false
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.36790972076149864,
+            "keyword_match": false
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "semantic_score": 0.36216568535427907,
+            "keyword_match": false
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.36043226910256765,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.3558025803572868,
+            "keyword_match": false
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.35257503392364076,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.34749086121364275,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "characters": 48
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "characters": 53
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "characters": 65
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "characters": 53
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "characters": 55
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.16340002184733748,
+        "vector": 69.03109996346757,
+        "keyword": 4.4163999846205115,
+        "fusion": 0.03249995643272996,
+        "evidence": 0.01939997309818864
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "fts": "in_prompt"
+      }
+    },
+    {
+      "id": "q04",
+      "query": "RRF 怎样融合不同列表中的排名？",
+      "ranked_sources": [
+        "rrf",
+        "backup",
+        "embedding"
+      ],
+      "relevant": {
+        "rrf": 1.0
+      },
+      "latency_ms": 74.514,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          }
+        ],
+        "results": [
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.4630530538199991,
+            "keyword_match": true
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "semantic_score": 0.3818812918725044,
+            "keyword_match": false
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.3703909690496928,
+            "keyword_match": false
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.3690713196669518,
+            "keyword_match": false
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "semantic_score": 0.36394765382062455,
+            "keyword_match": false
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.35878279654255624,
+            "keyword_match": false
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.35714287843023157,
+            "keyword_match": false
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.3538943657164833,
+            "keyword_match": false
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.34902064947419364,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.3484466441533059,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "characters": 63
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "characters": 55
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "characters": 53
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "characters": 59
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "characters": 57
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "characters": 48
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.05329999839887023,
+        "vector": 67.31109996326268,
+        "keyword": 3.550400026142597,
+        "fusion": 0.031800009310245514,
+        "evidence": 0.017900019884109497
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "rrf": "in_prompt"
+      }
+    },
+    {
+      "id": "q05",
+      "query": "长文切片设置重叠区域有什么作用？",
+      "ranked_sources": [
+        "chunking",
+        "precision",
+        "rebuild"
+      ],
+      "relevant": {
+        "chunking": 1.0
+      },
+      "latency_ms": 55.046,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          }
+        ],
+        "results": [
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.4726149674559895,
+            "keyword_match": true
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.37562359834221754,
+            "keyword_match": false
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.3721778283010076,
+            "keyword_match": false
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.3679097368973782,
+            "keyword_match": false
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "semantic_score": 0.3619311883547027,
+            "keyword_match": false
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.35949228694661894,
+            "keyword_match": false
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.35325270872719405,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.3474908900026644,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.3473751391180491,
+            "keyword_match": false
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.3459189695297909,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "characters": 48
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "characters": 65
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "characters": 53
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "characters": 57
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "characters": 59
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.05080003757029772,
+        "vector": 45.921599958091974,
+        "keyword": 4.9103000201284885,
+        "fusion": 0.03749999450519681,
+        "evidence": 0.019099970813840628
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "chunking": "in_prompt"
+      }
+    },
+    {
+      "id": "q06",
+      "query": "恢复备份前如何确认完整性并避免覆盖旧库？",
+      "ranked_sources": [
+        "backup",
+        "keyring",
+        "mrr"
+      ],
+      "relevant": {
+        "backup": 1.0
+      },
+      "latency_ms": 64.071,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          }
+        ],
+        "results": [
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "semantic_score": 0.4448599516597223,
+            "keyword_match": true
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "semantic_score": 0.36584417877162023,
+            "keyword_match": false
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.3630441756990874,
+            "keyword_match": false
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.3622921306290655,
+            "keyword_match": false
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.3604090251427654,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.3597048609979551,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.35948178037718,
+            "keyword_match": false
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.3575180515843086,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.3534140065497345,
+            "keyword_match": false
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.35114872314281614,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "characters": 55
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "characters": 57
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "characters": 57
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "characters": 48
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "characters": 54
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.05849997978657484,
+        "vector": 56.516999960877,
+        "keyword": 3.8218999980017543,
+        "fusion": 0.03349996404722333,
+        "evidence": 0.019300030544400215
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "backup": "in_prompt"
+      }
+    },
+    {
+      "id": "q07",
+      "query": "API Key 应该存放在哪里？",
+      "ranked_sources": [
+        "keyring",
+        "fts",
+        "rebuild"
+      ],
+      "relevant": {
+        "keyring": 1.0
+      },
+      "latency_ms": 74.832,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          }
+        ],
+        "keyword": [],
+        "fusion": [
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          }
+        ],
+        "results": [
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "semantic_score": 0.39594115158793086,
+            "keyword_match": false
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.3710266689041061,
+            "keyword_match": false
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.35904511536291833,
+            "keyword_match": false
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "semantic_score": 0.3577608692907841,
+            "keyword_match": false
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.3563090720639359,
+            "keyword_match": false
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.35626769954726534,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.3494884477400781,
+            "keyword_match": false
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.3483064638884942,
+            "keyword_match": false
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.3478039645617262,
+            "keyword_match": false
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.3404149222410372,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "characters": 57
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "characters": 48
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "characters": 55
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "characters": 63
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "characters": 65
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.06589997792616487,
+        "vector": 69.42250003339723,
+        "keyword": 1.6966999974101782,
+        "fusion": 0.03219995414838195,
+        "evidence": 0.01769996015354991
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "keyring": "in_prompt"
+      }
+    },
+    {
+      "id": "q08",
+      "query": "重建向量失败时怎样保护旧的活动索引？",
+      "ranked_sources": [
+        "rebuild",
+        "precision",
+        "watch"
+      ],
+      "relevant": {
+        "rebuild": 1.0
+      },
+      "latency_ms": 93.576,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          }
+        ],
+        "results": [
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.42126983259705175,
+            "keyword_match": true
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.39438716967414456,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.3887711670974756,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.3882646669677644,
+            "keyword_match": false
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.38458258369692505,
+            "keyword_match": false
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.3741743158387552,
+            "keyword_match": false
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "semantic_score": 0.3698641636949168,
+            "keyword_match": false
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.3679097368973782,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.3639809742172362,
+            "keyword_match": false
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.36043228458921645,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "characters": 65
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "characters": 54
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "characters": 53
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "characters": 48
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "characters": 59
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.05080003757029772,
+        "vector": 84.54809995600954,
+        "keyword": 5.105099990032613,
+        "fusion": 0.03789999755099416,
+        "evidence": 0.02110004425048828
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "rebuild": "in_prompt"
+      }
+    },
+    {
+      "id": "q09",
+      "query": "Precision 和 Recall 的分母有什么不同？",
+      "ranked_sources": [
+        "precision",
+        "watch",
+        "rrf"
+      ],
+      "relevant": {
+        "precision": 1.0
+      },
+      "latency_ms": 77.706,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          }
+        ],
+        "keyword": [],
+        "fusion": [
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          }
+        ],
+        "results": [
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.4346325649560977,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.393707574665374,
+            "keyword_match": false
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.3699775863993606,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.36077869736417967,
+            "keyword_match": false
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.35783448871768375,
+            "keyword_match": false
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.35568989871077694,
+            "keyword_match": false
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "semantic_score": 0.3488976809427208,
+            "keyword_match": false
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.3476141363278803,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.34424315166644615,
+            "keyword_match": false
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "semantic_score": 0.34363005899497295,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "characters": 65
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "characters": 54
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "characters": 63
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "characters": 53
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "characters": 59
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.06180000491440296,
+        "vector": 72.01060000807047,
+        "keyword": 1.8657000036910176,
+        "fusion": 0.03679998917505145,
+        "evidence": 0.019400031305849552
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "precision": "in_prompt"
+      }
+    },
+    {
+      "id": "q10",
+      "query": "首个相关结果排在第二位时 MRR 怎么计分？",
+      "ranked_sources": [
+        "mrr",
+        "embedding",
+        "ndcg"
+      ],
+      "relevant": {
+        "mrr": 1.0
+      },
+      "latency_ms": 75.893,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          }
+        ],
+        "results": [
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.4026130901780277,
+            "keyword_match": true
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.37313828588834835,
+            "keyword_match": false
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.37171065123301905,
+            "keyword_match": false
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.3698463564661899,
+            "keyword_match": false
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "semantic_score": 0.36768437609825033,
+            "keyword_match": false
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.36758667392438515,
+            "keyword_match": false
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.36391448160998535,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.36093470494069946,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.354509890100602,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.35378469468291035,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "characters": 57
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "characters": 53
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "characters": 59
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "characters": 57
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "characters": 65
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.060999998822808266,
+        "vector": 68.49189999047667,
+        "keyword": 3.9646000368520617,
+        "fusion": 0.032999960239976645,
+        "evidence": 0.018400023691356182
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "mrr": "in_prompt"
+      }
+    },
+    {
+      "id": "q11",
+      "query": "哪种指标同时考虑多级相关性和排名位置？",
+      "ranked_sources": [
+        "ndcg",
+        "rrf",
+        "rebuild"
+      ],
+      "relevant": {
+        "ndcg": 1.0
+      },
+      "latency_ms": 84.156,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          }
+        ],
+        "results": [
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.4356190719815612,
+            "keyword_match": true
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.39492720104993684,
+            "keyword_match": false
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.3939924729783869,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.3857363669229197,
+            "keyword_match": false
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "semantic_score": 0.37457241313378603,
+            "keyword_match": false
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.3720134371022449,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.36758061758357535,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.3604089941734665,
+            "keyword_match": false
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.3573038683220262,
+            "keyword_match": false
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.35645855621886924,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "characters": 59
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "characters": 63
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "characters": 48
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "characters": 55
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "characters": 53
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.058699981309473515,
+        "vector": 76.25120005104691,
+        "keyword": 4.364299995359033,
+        "fusion": 0.03330002073198557,
+        "evidence": 0.01839996548369527
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "ndcg": "in_prompt"
+      }
+    },
+    {
+      "id": "q12",
+      "query": "监听目录时如何合并短时间重复文件事件？",
+      "ranked_sources": [
+        "watch",
+        "mrr",
+        "rrf"
+      ],
+      "relevant": {
+        "watch": 1.0
+      },
+      "latency_ms": 72.026,
+      "metrics_at_k": {
+        "1": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          }
+        ],
+        "results": [
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.4522453204519969,
+            "keyword_match": true
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.40050536026207234,
+            "keyword_match": false
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.3949271824571635,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.391728825995161,
+            "keyword_match": false
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.3852296004988334,
+            "keyword_match": false
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.37201345360009574,
+            "keyword_match": false
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.3630710607719072,
+            "keyword_match": false
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.3573038683220262,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.35394056491030695,
+            "keyword_match": false
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "semantic_score": 0.3527516884639467,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "characters": 54
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "characters": 57
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "characters": 63
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "characters": 53
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "characters": 53
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.05229999078437686,
+        "vector": 63.84369998704642,
+        "keyword": 4.467300022952259,
+        "fusion": 0.035999983083456755,
+        "evidence": 0.01910002902150154
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "watch": "in_prompt"
+      }
+    },
+    {
+      "id": "q13",
+      "query": "更换嵌入模型时如何重建并安全切换？",
+      "ranked_sources": [
+        "rebuild",
+        "embedding",
+        "rag"
+      ],
+      "relevant": {
+        "embedding": 1.0,
+        "rebuild": 2.0
+      },
+      "latency_ms": 82.971,
+      "metrics_at_k": {
+        "1": {
+          "recall": 0.5,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          }
+        ],
+        "results": [
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.40778422525130165,
+            "keyword_match": true
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.39891444927664904,
+            "keyword_match": true
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.39547646934694913,
+            "keyword_match": false
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "semantic_score": 0.3850802589472454,
+            "keyword_match": false
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.38012329457637634,
+            "keyword_match": false
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.37436329270691143,
+            "keyword_match": false
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.37288704875069223,
+            "keyword_match": false
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.3656555419628848,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.3619995356661077,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.3551281005943858,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "characters": 53
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "characters": 53
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "characters": 57
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "characters": 65
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "characters": 63
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.05859998054802418,
+        "vector": 74.57410002825782,
+        "keyword": 4.132999980356544,
+        "fusion": 0.03749999450519681,
+        "evidence": 0.01850002445280552
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "embedding": "in_prompt",
+        "rebuild": "in_prompt"
+      }
+    },
+    {
+      "id": "q14",
+      "query": "关键词全文检索与语义向量检索有什么区别？",
+      "ranked_sources": [
+        "fts",
+        "rebuild",
+        "ndcg"
+      ],
+      "relevant": {
+        "fts": 2.0,
+        "embedding": 1.0
+      },
+      "latency_ms": 74.29,
+      "metrics_at_k": {
+        "1": {
+          "recall": 0.5,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 0.5,
+          "mrr": 1.0,
+          "ndcg": 0.8262346571285599
+        },
+        "5": {
+          "recall": 0.5,
+          "mrr": 1.0,
+          "ndcg": 0.8262346571285599
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 0.91311732856428
+        }
+      },
+      "recall": 0.5,
+      "mrr": 1.0,
+      "ndcg": 0.8262346571285599,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          }
+        ],
+        "results": [
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.47601728836669244,
+            "keyword_match": true
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.3837895528965318,
+            "keyword_match": false
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.38355661800740043,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.3819536432585697,
+            "keyword_match": false
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.3762060042306205,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.37606915620331277,
+            "keyword_match": false
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.364122693508742,
+            "keyword_match": false
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.3575180363470783,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.34601735175171583,
+            "keyword_match": false
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "semantic_score": 0.3457149210922085,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "characters": 48
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "characters": 59
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "characters": 53
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "characters": 65
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "characters": 48
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.14810002176091075,
+        "vector": 62.915599963162094,
+        "keyword": 6.623700028285384,
+        "fusion": 0.060399994254112244,
+        "evidence": 0.02039998071268201
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "fts": "in_prompt",
+        "embedding": "not_in_prompt"
+      }
+    },
+    {
+      "id": "q15",
+      "query": "知识库怎样通过备份与原子切换保护已有数据？",
+      "ranked_sources": [
+        "backup",
+        "rebuild",
+        "watch"
+      ],
+      "relevant": {
+        "backup": 1.0,
+        "rebuild": 1.0
+      },
+      "latency_ms": 113.201,
+      "metrics_at_k": {
+        "1": {
+          "recall": 0.5,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          }
+        ],
+        "results": [
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "semantic_score": 0.3992707411542334,
+            "keyword_match": true
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.41277122376271963,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.4011380438898714,
+            "keyword_match": false
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.38910607919803575,
+            "keyword_match": false
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.3849890840466451,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.36915506143645127,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.3675806497976262,
+            "keyword_match": false
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840",
+            "semantic_score": 0.36672744831192133,
+            "keyword_match": false
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.3649551981224181,
+            "keyword_match": false
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.36384503060058443,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d",
+            "characters": 55
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "characters": 53
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "characters": 54
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "characters": 48
+          },
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "characters": 57
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "characters": 48
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.058399979025125504,
+        "vector": 103.82060002302751,
+        "keyword": 4.886600014287978,
+        "fusion": 0.08600001456215978,
+        "evidence": 0.020899984519928694
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "backup": "in_prompt",
+        "rebuild": "in_prompt"
+      }
+    },
+    {
+      "id": "q16",
+      "query": "对检索结果进行评估时，召回率和平均倒数排名分别衡量什么？",
+      "ranked_sources": [
+        "mrr",
+        "precision",
+        "rrf"
+      ],
+      "relevant": {
+        "precision": 1.0,
+        "mrr": 1.0
+      },
+      "latency_ms": 102.762,
+      "metrics_at_k": {
+        "1": {
+          "recall": 0.5,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "3": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "5": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        },
+        "10": {
+          "recall": 1.0,
+          "mrr": 1.0,
+          "ndcg": 1.0
+        }
+      },
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "ranked_chunks": {
+        "vector": [
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          }
+        ],
+        "keyword": [
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          }
+        ],
+        "fusion": [
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67"
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9"
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b"
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7"
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39"
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c"
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df"
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b"
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7"
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58"
+          },
+          {
+            "source": "backup",
+            "chunk_id": "0bdd6e7d1fdbe8ee717cfdafe8e4da5a82d6aa2c70060b899a8cc2e4bb23ff0d"
+          },
+          {
+            "source": "keyring",
+            "chunk_id": "133b3c2a410ae378bee0693f367a21dde35e7191f47afbab1e6395162b827840"
+          }
+        ],
+        "results": [
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "semantic_score": 0.399114589349989,
+            "keyword_match": true
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "semantic_score": 0.3820466396496502,
+            "keyword_match": true
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "semantic_score": 0.3894517299633065,
+            "keyword_match": true
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "semantic_score": 0.393146492928633,
+            "keyword_match": false
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "semantic_score": 0.3776570715348063,
+            "keyword_match": false
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "semantic_score": 0.37383941258166337,
+            "keyword_match": false
+          },
+          {
+            "source": "embedding",
+            "chunk_id": "ce3c91e9359a29405934598d8f52909cb49fc11332c5491caf219167dfc450df",
+            "semantic_score": 0.3669848998933992,
+            "keyword_match": false
+          },
+          {
+            "source": "watch",
+            "chunk_id": "22d615766ba956e8804ec02f89a0246c3d4ff1a8d7d90810b0eef7e903644f9b",
+            "semantic_score": 0.3643718147467804,
+            "keyword_match": false
+          },
+          {
+            "source": "rag",
+            "chunk_id": "f345787990ad15d283a629b99ac0daff3323658b66ef65828eb61c7f96668bf7",
+            "semantic_score": 0.3641059247476944,
+            "keyword_match": false
+          },
+          {
+            "source": "rebuild",
+            "chunk_id": "a8ec1573e9647820db19963d61722c3897e8c725a9f5ff524d9aa3b708690a58",
+            "semantic_score": 0.3539290065146401,
+            "keyword_match": false
+          }
+        ],
+        "evidence": [
+          {
+            "source": "mrr",
+            "chunk_id": "38ab8d1638f4d7f7c62713154ceb016cc80d59565b9f097fe1f24501d0f8ca67",
+            "characters": 57
+          },
+          {
+            "source": "precision",
+            "chunk_id": "d7d6ef339c99cdd49d8f627e9ec60a1a55bbb6d8e377f9ce02ec04813ccd49e9",
+            "characters": 65
+          },
+          {
+            "source": "rrf",
+            "chunk_id": "e4f5da9570e4790a63eab7913ddf3b970b089ac6a3526307b290ce641de8e34b",
+            "characters": 63
+          },
+          {
+            "source": "ndcg",
+            "chunk_id": "8fdb206de577c051c6b034ce0ef47f3341145845e34c7f6b4356fa2babd531b7",
+            "characters": 59
+          },
+          {
+            "source": "chunking",
+            "chunk_id": "8ba9eff81a9cf14577cae06ef34008a2c844918f4d080d70816f748cb5867c39",
+            "characters": 48
+          },
+          {
+            "source": "fts",
+            "chunk_id": "bb5efc20c0211844963110150cbc79de7e942d427ea1db2dfbec8164f7d7117c",
+            "characters": 48
+          }
+        ]
+      },
+      "stage_latency_ms": {
+        "embedding": 0.07530004950240254,
+        "vector": 93.25030003674328,
+        "keyword": 5.299699958413839,
+        "fusion": 0.04210002953186631,
+        "evidence": 0.02300000051036477
+      },
+      "evidence_decision": {
+        "reason": "selected",
+        "similarity_rejected": 0
+      },
+      "diagnosis": {
+        "precision": "in_prompt",
+        "mrr": "in_prompt"
+      }
+    }
+  ],
+  "stage_recall": {
+    "vector": 1.0,
+    "keyword": 0.8125,
+    "fusion": 1.0,
+    "results": 1.0,
+    "evidence": 0.96875
+  },
+  "stage_latency_ms": {
+    "embedding": {
+      "mean": 0.0808750010037329,
+      "p95": 0.22379995789378881
+    },
+    "vector": {
+      "mean": 72.52429374784697,
+      "p95": 103.82060002302751
+    },
+    "keyword": {
+      "mean": 4.272118756489363,
+      "p95": 6.623700028285384
+    },
+    "fusion": {
+      "mean": 0.040624989196658134,
+      "p95": 0.08600001456215978
+    },
+    "evidence": {
+      "mean": 0.019837501895381138,
+      "p95": 0.02300000051036477
+    }
+  },
+  "index": {
+    "backup": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    },
+    "keyring": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    },
+    "watch": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    },
+    "mrr": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    },
+    "chunking": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    },
+    "ndcg": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    },
+    "rebuild": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    },
+    "fts": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    },
+    "embedding": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    },
+    "precision": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    },
+    "rrf": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    },
+    "rag": {
+      "sqlite_chunks": 1,
+      "keyword_chunks": 1,
+      "vector_chunks": 1
+    }
+  },
+  "diagnosis_counts": {
+    "in_prompt": 19,
+    "not_in_prompt": 1
+  },
+  "evidence_decision_counts": {
+    "selected": 16
+  },
+  "embedding": {
+    "provider": "local",
+    "model": "offline-bigram-256"
+  },
+  "index_snapshot_sha256": "491ea18e3aba609db88be85473ab0afd9fa3574bd075ccba52afe0c752bbe1e5",
+  "retrieval": {
+    "vector_top_k": 20,
+    "keyword_top_k": 20,
+    "keyword_match": "layered",
+    "rrf_k": 60,
+    "result_top_k": 10,
+    "evaluation_top_k": 10,
+    "reranker": null,
+    "rerank_candidate_count": null,
+    "evidence_limit": 6,
+    "evidence_character_budget": 12000,
+    "evidence_policy": "guarded",
+    "evidence_min_semantic_score": null
+  },
+  "imports": {
+    "rag": {
+      "status": "created",
+      "chunks": 1
+    },
+    "embedding": {
+      "status": "created",
+      "chunks": 1
+    },
+    "fts": {
+      "status": "created",
+      "chunks": 1
+    },
+    "rrf": {
+      "status": "created",
+      "chunks": 1
+    },
+    "chunking": {
+      "status": "created",
+      "chunks": 1
+    },
+    "backup": {
+      "status": "created",
+      "chunks": 1
+    },
+    "keyring": {
+      "status": "created",
+      "chunks": 1
+    },
+    "rebuild": {
+      "status": "created",
+      "chunks": 1
+    },
+    "precision": {
+      "status": "created",
+      "chunks": 1
+    },
+    "mrr": {
+      "status": "created",
+      "chunks": 1
+    },
+    "ndcg": {
+      "status": "created",
+      "chunks": 1
+    },
+    "watch": {
+      "status": "created",
+      "chunks": 1
+    }
+  },
+  "scope": "offline pipeline smoke test"
+}

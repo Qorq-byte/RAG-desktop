@@ -15,7 +15,12 @@ class OllamaEmbeddingProvider:
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
         self._client = client or httpx.Client()
+        self._owns_client = client is None
         self._dimension: int | None = None
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
 
     @property
     def dimension(self) -> int:

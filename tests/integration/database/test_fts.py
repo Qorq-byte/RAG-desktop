@@ -84,6 +84,42 @@ def test_keyword_search_finds_english_term(indexed_data: tuple) -> None:
     assert [result.chunk.id for result in results] == ["cnn"]
 
 
+def test_layered_matches_chinese_question_with_exact_technical_anchor(indexed_data) -> None:
+    index, collection, _, _ = indexed_data
+    strict = SQLiteKeywordIndex(index.database, match_mode="strict")
+    query = "请问 Transformer 的自注意力是怎么建模长距离依赖的？"
+
+    assert strict.search(collection.id, query, limit=5) == []
+    assert [hit.chunk.id for hit in index.search(collection.id, query, limit=5)] == ["attention"]
+    assert index.search(collection.id, query.replace("Transformer", "ERR_UNKNOWN_7731"), limit=5) == []
+
+
+def test_layered_keeps_exact_matches_first_and_discards_single_bigram_noise(indexed_data) -> None:
+    index, collection, _, (base, _) = indexed_data
+    close = base.model_copy(update={"id": "close", "ordinal": 2, "text": "自注意力常用于定位重点。"})
+    noise = base.model_copy(update={"id": "noise", "ordinal": 3, "text": "请注意天气变化。"})
+    SQLiteChunkRepository(index.database).add_many([close, noise])
+    index.index([close, noise])
+
+    assert [hit.chunk.id for hit in index.search(collection.id, "自注意力机制", limit=5)] == ["attention", "close"]
+    assert [hit.chunk.id for hit in index.search(collection.id, "自注意力机制", limit=1)] == ["attention"]
+
+
+def test_relaxed_candidates_obey_same_metadata_filters(indexed_data) -> None:
+    index, collection, _, (base, _) = indexed_data
+    metadata = {"tags": ["ai", "nlp"], "course": "算法", "date": "2026-01-01"}
+    matched = base.model_copy(update={"id": "matching", "ordinal": 2, "metadata": metadata})
+    wrong_date = base.model_copy(update={"id": "earlier", "ordinal": 3, "metadata": {**metadata, "date": "2025-12-31"}})
+    wrong_tag = base.model_copy(update={"id": "tag", "ordinal": 4, "metadata": {**metadata, "tags": ["ai"]}})
+    SQLiteChunkRepository(index.database).add_many([matched, wrong_date, wrong_tag])
+    index.index([matched, wrong_date, wrong_tag])
+    filters = {"tags": ["ai", "nlp"], "course": "算法", "date_from": "2026-01-01"}
+
+    hits = index.search(collection.id, "请问自注意力是怎么建模长距离依赖的？", limit=5, filters=filters)
+
+    assert [hit.chunk.id for hit in hits] == ["matching"]
+
+
 def test_reindexing_chunk_does_not_duplicate_results(indexed_data: tuple) -> None:
     index, collection, _, chunks = indexed_data
     index.index(chunks)

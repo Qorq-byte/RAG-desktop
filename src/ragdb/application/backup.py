@@ -175,6 +175,7 @@ class BackupService:
             with database.connect() as connection:
                 connection.execute("UPDATE embedding_operation_gate SET rebuild_active = 0, rebuild_owner_pid = NULL")
                 connection.execute("DELETE FROM embedding_ingestion_leases")
+                connection.execute("DELETE FROM source_ingestion_leases")
             client = open_client(restored / "chroma")
             try:
                 for item in manifest["collections"]:

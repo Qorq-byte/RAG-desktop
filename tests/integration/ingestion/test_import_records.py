@@ -135,10 +135,11 @@ def test_failure_before_parsing_is_recorded_without_sensitive_error(runtime, mon
 @pytest.mark.parametrize("kind", ["web", "repository"])
 def test_remote_batch_creates_one_task(runtime, tmp_path, monkeypatch, kind):
     app, collection = runtime
+    metadata = {"tags": ["远程资料"], "date": "2026-01-01"}
     if kind == "web":
         pages = [SimpleNamespace(url=f"https://example.test/{i}", title=f"页面 {i}", text=f"网页正文 {i}") for i in range(2)]
         monkeypatch.setattr("ragdb.runtime.WebCrawler", lambda _: SimpleNamespace(crawl=lambda _: pages, close=lambda: None))
-        results = app.ingest_web(collection, "https://example.test")
+        results = app.ingest_web(collection, "https://example.test", metadata)
     else:
         files = []
         for i in range(2):
@@ -146,8 +147,9 @@ def test_remote_batch_creates_one_task(runtime, tmp_path, monkeypatch, kind):
             path.write_text(f"文件正文 {i}", encoding="utf-8")
             files.append(SimpleNamespace(path=path, repository_url="https://github.com/example/repo", relative_path=path.name))
         monkeypatch.setattr("ragdb.runtime.PublicGitHubImporter", lambda *args: SimpleNamespace(clone_and_list=lambda _: (tmp_path, files)))
-        results = app.ingest_repository(collection, "https://github.com/example/repo")
+        results = app.ingest_repository(collection, "https://github.com/example/repo", metadata)
     assert len(results) == 2
+    assert all(all(result.source.metadata[key] == value for key, value in metadata.items()) for result in results)
     tasks = app.tasks.list_for_collection(collection.id)
     assert len(tasks) == 1
     assert tasks[0].succeeded == 2

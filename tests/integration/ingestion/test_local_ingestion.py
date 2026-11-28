@@ -167,7 +167,7 @@ def test_cli_ingests_and_lists_source(tmp_path: Path, monkeypatch: pytest.Monkey
         def embed_texts(self, texts):
             return [[float(len(text)), 1.0] for text in texts]
 
-    monkeypatch.setattr("ragdb.cli.create_embedding_provider", lambda _: FakeEmbeddingProvider())
+    monkeypatch.setattr("ragdb.runtime.create_embedding_provider", lambda _: FakeEmbeddingProvider())
     data_dir = tmp_path / "data"
     config = tmp_path / "config.toml"
     config.write_text(f'[storage]\ndata_dir = "{data_dir.as_posix()}"\n', encoding="utf-8")
@@ -187,3 +187,30 @@ def test_cli_ingests_and_lists_source(tmp_path: Path, monkeypatch: pytest.Monkey
     assert listed.exit_code == 0
     assert "命令行资料" in listed.stdout
     assert "ready" in listed.stdout
+
+
+def test_cli_date_and_metadata_filters_use_both_retrieval_routes(tmp_path, monkeypatch):
+    from ragdb.application.evaluation import OfflineEmbedding
+
+    monkeypatch.setattr("ragdb.runtime.create_embedding_provider", lambda _: OfflineEmbedding())
+    config = tmp_path / "config.toml"
+    config.write_text(f'[storage]\ndata_dir = "{(tmp_path / "data").as_posix()}"\n', encoding="utf-8")
+    cli = CliRunner()
+
+    def run(*args):
+        result = cli.invoke(app, ["--config", str(config), *args])
+        assert result.exit_code == 0, result.output
+        return result.stdout
+
+    run("collection", "create", "测试")
+    run("ingest", "text", "SQLite match earlier", "-c", "测试", "--title", "较早资料",
+        "--tag", "rag", "--tag", "sqlite", "--course", "AI", "--author", "Lin", "--date", "2025-12-31")
+    run("ingest", "text", "SQLite match in range", "-c", "测试", "--title", "边界资料",
+        "--tag", "RAG", "--tag", "SQLite", "--course", "AI", "--author", "Lin", "--date", "2026-01-01")
+    run("ingest", "text", "SQLite match undated", "-c", "测试", "--title", "无日期资料",
+        "--tag", "rag", "--tag", "sqlite", "--course", "AI", "--author", "Lin")
+
+    output = run("search", "SQLite", "-c", "测试", "--tag", "RAG", "--tag", "SQLITE", "--course", "AI",
+                 "--author", "Lin", "--date-from", "2026-01-01", "--date-to", "2026-01-01")
+    assert "边界资料 (vector, keyword)" in output
+    assert "较早资料" not in output and "无日期资料" not in output

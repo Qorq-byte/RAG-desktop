@@ -12,9 +12,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication
 
-from ragdb.application.chat import AnswerService
+from ragdb.application.chat import AnswerService, NO_EVIDENCE_ANSWER
+from ragdb.application.evidence import EvidencePolicy
 from ragdb.desktop.chat_page import ChatPage
-from ragdb.domain.models import Collection, SearchHit
+from ragdb.domain.models import Collection, SearchHit, SourcePosition
 from ragdb.infrastructure.chat.openai_compatible import OpenAICompatibleChatModel
 from ragdb.infrastructure.database import SQLiteDatabase, SQLiteCollectionRepository, SQLiteConversationRepository
 
@@ -48,11 +49,12 @@ def test_real_http_stream_paints_before_completion_and_restores_history(tmp_path
     collection = SQLiteCollectionRepository(database).create(Collection(name='synthetic'))
     repository = SQLiteConversationRepository(database)
     hit = SearchHit(rank=1, chunk_id='a', source_id=uuid4(), source_title='测试资料', source_uri='manual://test',
-                    source_generation=1, text='合成资料', routes=('hybrid',))
+                    source_generation=1, text='合成资料', routes=('hybrid',), position=SourcePosition(page=4))
     search = SimpleNamespace(search=lambda *_: [hit])
     def service():
         model = OpenAICompatibleChatModel('synthetic', f'http://127.0.0.1:{server.server_port}', 'synthetic-key', 5)
-        return AnswerService(search, model, repository, evidence_limit=6, evidence_character_budget=1000, history_character_budget=500)
+        return AnswerService(search, model, repository, evidence_limit=6, evidence_character_budget=1000,
+                             history_character_budget=500, evidence_policy=EvidencePolicy(guarded=True, min_semantic_score=.54))
     runtime = SimpleNamespace(answer_service=service, conversations=repository)
     page = ChatPage(runtime)
     page.set_collection(collection.id, 'synthetic', 1)
@@ -79,8 +81,14 @@ def test_real_http_stream_paints_before_completion_and_restores_history(tmp_path
         reopened.set_collection(collection.id, 'synthetic', 1)
         reopened.sessions.setCurrentIndex(1)
         assert reopened.session_id == session_id
-        assert reopened.transcript.messages[-1]._citations == '[1] 测试资料\nmanual://test'
+        assert reopened.transcript.messages[-1]._citations == '[1] 测试资料\nmanual://test\n第 4 页\n\n合成资料'
         reopened.close()
+        page.question.setPlainText('如何使用 --unknown-flag？')
+        page.ask()
+        until(lambda: not page.busy)
+        assert len(requests) == 1
+        assert repository.list_messages(session_id)[-1].content == NO_EVIDENCE_ANSWER
+        assert page.transcript.messages[-1]._citations == ''
     finally:
         release.set()
         if page.busy:

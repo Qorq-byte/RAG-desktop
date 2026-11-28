@@ -12,9 +12,11 @@ from chromadb.errors import InternalError
 logger = logging.getLogger(__name__)
 
 
-def query_collection(collection, *, directory: Path, query_embeddings, n_results, include, where=None):
+def query_collection(collection, *, directory: Path, query_embeddings, n_results, include, where=None, ids=None):
     args = dict(query_embeddings=[list(vector) for vector in query_embeddings],
                 n_results=n_results, include=include, where=where)
+    if ids is not None:
+        args["ids"] = ids
     return read_collection(collection, directory, "query", args)
 
 

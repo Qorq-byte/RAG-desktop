@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date
 import hashlib
 import unicodedata
@@ -23,6 +24,31 @@ def normalize_text(value: str, field: str) -> str:
     return normalized.casefold()
 
 
+def normalize_date(value: JsonValue) -> str:
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value).isoformat()
+        except ValueError:
+            pass
+    raise ValueError("日期必须为 YYYY-MM-DD")
+
+
+def date_bounds(filters: Mapping[str, JsonValue]) -> tuple[str | None, str | None]:
+    start = normalize_date(filters["date_from"]) if "date_from" in filters else None
+    end = normalize_date(filters["date_to"]) if "date_to" in filters else None
+    if start and end and start > end:
+        raise ValueError("开始日期不能晚于结束日期")
+    return start, end
+
+
+def filter_tags(value: JsonValue) -> list[str]:
+    if isinstance(value, dict) and set(value) == {"$contains"}:
+        value = [value["$contains"]]
+    if not isinstance(value, list) or not all(isinstance(tag, str) for tag in value):
+        raise ValueError("tags 筛选必须是字符串列表")
+    return value
+
+
 def build_ingestion_metadata(
     *, tags: tuple[str, ...] = (), course: str | None = None,
     author: str | None = None, source_date: str | None = None,
@@ -35,10 +61,7 @@ def build_ingestion_metadata(
     if author is not None:
         metadata["author"] = normalize_text(author, "作者")
     if source_date is not None:
-        try:
-            metadata["date"] = date.fromisoformat(source_date).isoformat()
-        except ValueError as exc:
-            raise ValueError("日期必须为 YYYY-MM-DD") from exc
+        metadata["date"] = normalize_date(source_date)
     return metadata
 
 
@@ -54,13 +77,10 @@ def build_search_filters(
         filters["course"] = normalize_text(course, "课程")
     if author is not None:
         filters["author"] = normalize_text(author, "作者")
-    for key, value in (("date_from", date_from), ("date_to", date_to)):
-        if value is None:
-            continue
-        try:
-            filters[key] = date.fromisoformat(value).isoformat()
-        except ValueError as exc:
-            raise ValueError("日期必须为 YYYY-MM-DD") from exc
-    if "date_from" in filters and "date_to" in filters and filters["date_from"] > filters["date_to"]:
-        raise ValueError("开始日期不能晚于结束日期")
+    dates = {key: value for key, value in (("date_from", date_from), ("date_to", date_to)) if value is not None}
+    start, end = date_bounds(dates)
+    if start:
+        filters["date_from"] = start
+    if end:
+        filters["date_to"] = end
     return filters

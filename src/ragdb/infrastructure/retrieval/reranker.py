@@ -11,6 +11,12 @@ class CrossEncoderReranker:
     def __init__(self, model_name: str, batch_size: int = 4, loader: Callable[[str], Any] | None = None) -> None:
         self.model_name, self.batch_size, self._loader, self._model = model_name, batch_size, loader, None
 
+    def close(self) -> None:
+        close = getattr(self._model, "close", None)
+        if close is not None:
+            close()
+        self._model = None
+
     def _get_model(self) -> Any:
         if self._model is None:
             if self._loader is None:

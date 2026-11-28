@@ -20,6 +20,12 @@ class LocalEmbeddingProvider:
         self._model_loader = model_loader
         self._model: Any | None = None
 
+    def close(self) -> None:
+        close = getattr(self._model, "close", None)
+        if close is not None:
+            close()
+        self._model = None
+
     def _get_model(self) -> Any:
         if self._model is None:
             if self._model_loader is None:

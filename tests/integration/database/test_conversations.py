@@ -46,7 +46,8 @@ def test_v1_database_upgrades_without_losing_existing_collections(tmp_path: Path
         assert connection.execute("SELECT name FROM sqlite_master WHERE name = 'conversations'").fetchone() is not None
 
 
-def test_conversation_round_trip_citations_and_collection_cascade(database: SQLiteDatabase) -> None:
+@pytest.mark.parametrize("legacy", [False, True])
+def test_conversation_round_trip_citations_and_collection_cascade(database: SQLiteDatabase, legacy: bool) -> None:
     collection = Collection(name="问答")
     SQLiteCollectionRepository(database).create(collection)
     repository = SQLiteConversationRepository(database)
@@ -56,9 +57,15 @@ def test_conversation_round_trip_citations_and_collection_cascade(database: SQLi
     citation = MessageCitation(
         assistant_message_id=assistant.id, display_index=1, chunk_id="chunk-1", source_id=uuid4(),
         source_generation=1, source_title="笔记", source_uri="text://rag", position=SourcePosition(page=2),
+        excerpt=None if legacy else "实际使用的资料摘录。",
     )
 
     repository.record_turn(user, assistant, [citation])
+    if legacy:
+        with database.connect() as connection:
+            connection.execute("ALTER TABLE message_citations DROP COLUMN excerpt")
+            connection.execute("PRAGMA user_version = 6")
+        database.initialize()
 
     assert repository.get(conversation.id) is not None
     assert list(repository.list_messages(conversation.id)) == [user, assistant]

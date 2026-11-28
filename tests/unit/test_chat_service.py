@@ -4,7 +4,8 @@ from uuid import uuid4
 import pytest
 
 from ragdb.application.chat import AnswerService, NO_EVIDENCE_ANSWER
-from ragdb.domain.models import ChatCompletion, Collection, SearchHit
+from ragdb.application.evidence import EvidencePolicy
+from ragdb.domain.models import ChatCompletion, Collection, SearchHit, SearchScores, SourcePosition
 from ragdb.infrastructure.database import SQLiteCollectionRepository, SQLiteConversationRepository, SQLiteDatabase
 
 
@@ -58,6 +59,59 @@ def test_answer_records_evidence_and_reuses_collection_session(setup) -> None:
     assert followed.conversation.id == result.conversation.id
 
 
+def test_only_referenced_prompt_excerpts_are_persisted(setup):
+    collection, repository = setup
+    first = hit().model_copy(update={"text": "1234"})
+    second = first.model_copy(update={"chunk_id": "chunk-2", "text": "abcdefghijk", "position": SourcePosition(page=3)})
+    omitted = first.model_copy(update={"chunk_id": "chunk-3", "text": "OMITTED"})
+
+    class Model(FakeChatModel):
+        def complete(self, messages):
+            self.messages = messages
+            return ChatCompletion(content="见 [2] 和 [2]。示例 `array[99]`。\n```python\narray[98]\n```")
+
+    model = Model()
+    service = AnswerService(FakeSearch([first, first, second, omitted]), model, repository,
+                            evidence_limit=3, evidence_character_budget=12, history_character_budget=500)
+    result = service.ask(collection.id, "说明证据")
+
+    assert "abcdefgh\n</evidence>" in model.messages[-1].content
+    assert "abcdefghijk" not in model.messages[-1].content
+    assert "OMITTED" not in model.messages[-1].content
+    citation, = result.citations
+    assert citation.display_index == 2
+    assert citation.chunk_id == second.chunk_id
+    assert citation.excerpt == "abcdefgh"
+    assert citation.position.page == 3
+    assert list(repository.list_citations(citation.assistant_message_id)) == [citation]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_reference_to_excerpt_outside_budget_is_not_saved(setup, stream):
+    collection, repository = setup
+    first = hit()
+    excluded = first.model_copy(update={"chunk_id": "chunk-2", "source_title": "预算外资料"})
+
+    class Model(FakeChatModel):
+        def complete(self, messages):
+            return ChatCompletion(content="预算外引用 [2]。")
+
+        def stream(self, messages, **kwargs):
+            yield "预算外引用 ["
+            yield "2]。"
+
+    service = AnswerService(FakeSearch([first, excluded]), FakeChatModel(), repository,
+                            evidence_limit=6, evidence_character_budget=8, history_character_budget=500)
+    saved = service.ask(collection.id, "有效回答")
+    messages = repository.list_messages(saved.conversation.id)
+    service.chat_model = Model()
+
+    with pytest.raises(RuntimeError, match="不存在的引用编号"):
+        service.ask(collection.id, "无效回答", saved.conversation.id, stream=stream)
+
+    assert repository.list_messages(saved.conversation.id) == messages
+
+
 def test_empty_search_does_not_call_model_and_records_refusal(setup) -> None:
     collection, repository = setup
     model = FakeChatModel()
@@ -69,6 +123,42 @@ def test_empty_search_does_not_call_model_and_records_refusal(setup) -> None:
     assert model.messages == []
     assert result.citations == ()
     assert len(repository.list_messages(result.conversation.id)) == 2
+
+
+def test_guard_prevents_generation_and_persists_refusal_when_vector_score_is_low(setup):
+    collection, repository = setup
+    model = FakeChatModel()
+    weak = hit().model_copy(update={"scores": SearchScores(semantic=.41), "routes": ("vector",)})
+    service = AnswerService(FakeSearch([weak]), model, repository, evidence_limit=6,
+                            evidence_character_budget=1000, history_character_budget=500,
+                            evidence_policy=EvidencePolicy(guarded=True, min_semantic_score=.54))
+    events = []
+
+    result = service.ask(collection.id, "今天的天气怎样？", stream=True, on_event=lambda *event: events.append(event))
+
+    assert model.messages == []
+    assert result.content == NO_EVIDENCE_ANSWER and result.citations == ()
+    assert events[-1] == ("delta", NO_EVIDENCE_ANSWER)
+    saved = repository.list_messages(result.conversation.id)
+    assert saved[-1].content == NO_EVIDENCE_ANSWER
+    assert repository.list_citations(saved[-1].id) == []
+
+
+def test_keyword_supported_evidence_survives_and_gets_contiguous_citation_numbers(setup):
+    collection, repository = setup
+    model = FakeChatModel()
+    weak = hit().model_copy(update={"scores": SearchScores(semantic=.35), "routes": ("vector",),
+                                    "text": "与问题不相关的候选。"})
+    strong = hit().model_copy(update={"chunk_id": "keyword", "scores": SearchScores(semantic=.42, keyword=-8.0),
+                                      "routes": ("vector", "keyword")})
+    service = AnswerService(FakeSearch([weak, strong]), model, repository, evidence_limit=6,
+                            evidence_character_budget=1000, history_character_budget=500,
+                            evidence_policy=EvidencePolicy(guarded=True, min_semantic_score=.54))
+
+    answer = service.ask(collection.id, "RAG 是什么？")
+
+    assert [(citation.display_index, citation.chunk_id) for citation in answer.citations] == [(1, "keyword")]
+    assert weak.text not in model.messages[-1].content
 
 
 def test_same_session_can_use_a_different_retrieval_collection(setup) -> None:

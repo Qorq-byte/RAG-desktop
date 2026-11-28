@@ -5,7 +5,7 @@ import sqlite3
 from ragdb.domain.errors import StorageError
 
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 7
 
 SCHEMA_SQL = """
 BEGIN IMMEDIATE;
@@ -207,6 +207,16 @@ CREATE TABLE embedding_ingestion_leases (
 """
 
 
+SCHEMA_V6_SQL = """
+CREATE TABLE IF NOT EXISTS source_ingestion_leases (
+    collection_id TEXT NOT NULL,
+    uri TEXT NOT NULL,
+    owner_pid INTEGER NOT NULL,
+    PRIMARY KEY (collection_id, uri)
+);
+"""
+
+
 def initialize_schema(connection: sqlite3.Connection) -> None:
     current_version = connection.execute("PRAGMA user_version").fetchone()[0]
     if current_version > SCHEMA_VERSION:
@@ -229,6 +239,13 @@ def initialize_schema(connection: sqlite3.Connection) -> None:
         if current_version == 4:
             connection.executescript(SCHEMA_V5_SQL)
             current_version = 5
+        if current_version == 5:
+            connection.executescript(SCHEMA_V6_SQL)
+            current_version = 6
+        if current_version == 6:
+            connection.execute("BEGIN IMMEDIATE")
+            if connection.execute("PRAGMA user_version").fetchone()[0] < 7:
+                connection.execute("ALTER TABLE message_citations ADD COLUMN excerpt TEXT")
         connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         connection.commit()
     except sqlite3.Error as exc:

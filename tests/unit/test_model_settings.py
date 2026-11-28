@@ -39,6 +39,15 @@ def test_model_settings_save_preserves_toml_and_stores_key_separately(tmp_path: 
     assert credentials.values == {chat_credential_name(loaded.chat): "top-secret"}
 
 
+def test_chat_settings_can_save_and_clear_optional_evidence_floor(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    service = ModelSettingsService(path, tmp_path / ".env", MemoryCredentials())
+
+    assert service.save_chat(ChatSettings(evidence_min_semantic_score=.62)).chat.evidence_min_semantic_score == .62
+    assert service.save_chat(ChatSettings()).chat.evidence_min_semantic_score is None
+    assert "evidence_min_semantic_score" not in path.read_text(encoding="utf-8")
+
+
 def test_embedding_test_validates_vector_without_index_mutation(monkeypatch) -> None:
     class Provider:
         def embed_texts(self, texts):

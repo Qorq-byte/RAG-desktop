@@ -58,8 +58,8 @@ def test_backup_restore_preserves_sqlite_vectors_settings_and_original(library, 
 
 
 def test_backup_preserves_all_application_tables(tmp_path):
-    from ragdb.domain.models import Source, Chunk, Conversation, LearningArtifact
-    from ragdb.domain.enums import SourceType, SourceStatus, ArtifactType
+    from ragdb.domain.models import Source, Chunk, Conversation, ConversationMessage, LearningArtifact, MessageCitation
+    from ragdb.domain.enums import SourceType, SourceStatus, ArtifactType, MessageRole
     from ragdb.infrastructure.database import (SQLiteSourceRepository, SQLiteChunkRepository,
         SQLiteKeywordIndex, SQLiteConversationRepository, SQLiteArtifactRepository,
         SQLiteEmbeddingProfileRepository)
@@ -78,8 +78,13 @@ def test_backup_preserves_all_application_tables(tmp_path):
     SQLiteChunkRepository(service.database).add_many([chunk])
     SQLiteKeywordIndex(service.database).index([chunk])
     SQLiteEmbeddingProfileRepository(service.database).initialize(settings.embedding)
-    SQLiteConversationRepository(service.database).create(Conversation(collection_id=collection.id,
-        title="对话", provider="local", model="test"))
+    conversations = SQLiteConversationRepository(service.database)
+    session = conversations.create(Conversation(collection_id=collection.id, title="对话", provider="local", model="test"))
+    user = ConversationMessage(conversation_id=session.id, sequence=0, role=MessageRole.USER, content="问题")
+    assistant = ConversationMessage(conversation_id=session.id, sequence=1, role=MessageRole.ASSISTANT, content="回答 [1]")
+    citation = MessageCitation(assistant_message_id=assistant.id, display_index=1, chunk_id=chunk.id, source_id=source.id,
+        source_generation=1, source_title=source.title, source_uri=source.uri, excerpt="backup evidence")
+    conversations.record_turn(user, assistant, [citation])
     SQLiteArtifactRepository(service.database).create(LearningArtifact(collection_id=collection.id,
         artifact_type=ArtifactType.SUMMARY, title="摘要", content="学习内容", provider="local", model="test"), [])
     with ChromaVectorStore(service.chroma) as vectors:
@@ -88,6 +93,7 @@ def test_backup_preserves_all_application_tables(tmp_path):
     service.create(archive)
     restored = BackupService.restore(archive, tmp_path / "roundtrip")
     database = SQLiteDatabase(restored.parent / "ragdb.sqlite3")
+    assert list(SQLiteConversationRepository(database).list_citations(assistant.id)) == [citation]
     with service.database.connect() as before, database.connect() as after:
         for name in ["collections", "sources", "chunks", "chunks_fts", "conversations", "learning_artifacts", "active_embedding_profile"]:
             assert list(map(tuple, before.execute(f'SELECT * FROM "{name}"'))) == list(map(tuple, after.execute(f'SELECT * FROM "{name}"')))

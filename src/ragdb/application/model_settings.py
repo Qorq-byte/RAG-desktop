@@ -211,7 +211,10 @@ class ModelSettingsService:
             table = tomlkit.table()
             document[section] = table
         for name, value in values.items():
-            table[name] = str(value) if isinstance(value, Path) else value
+            if value is None:
+                table.pop(name, None)
+            else:
+                table[name] = str(value) if isinstance(value, Path) else value
         table.pop("cloud_api_key", None)
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = None

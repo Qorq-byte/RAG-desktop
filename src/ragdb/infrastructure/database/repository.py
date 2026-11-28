@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +16,7 @@ from ragdb.domain.enums import ArtifactType, MessageRole, SourceStatus, SourceTy
 from ragdb.domain.errors import (
     CollectionAlreadyExistsError,
     CollectionNotFoundError,
+    ConflictError,
     SourceAlreadyExistsError,
     SourceNotFoundError,
     StorageError,
@@ -215,6 +216,23 @@ class SQLiteEmbeddingOperationGate:
                 )
 
     @contextmanager
+    def source(self, collection_id: UUID, uri: str):
+        key = (str(collection_id), uri)
+        with self.database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT owner_pid FROM source_ingestion_leases WHERE collection_id = ? AND uri = ?", key
+            ).fetchone()
+            if row and self._process_is_alive(row["owner_pid"]):
+                raise ConflictError("该资料正在导入或删除，请稍后重试。")
+            connection.execute("INSERT OR REPLACE INTO source_ingestion_leases VALUES (?, ?, ?)", (*key, os.getpid()))
+        try:
+            yield
+        finally:
+            with self.database.connect() as connection:
+                connection.execute("DELETE FROM source_ingestion_leases WHERE collection_id = ? AND uri = ?", key)
+
+    @contextmanager
     def rebuild(self):
         with self.database.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -261,8 +279,9 @@ def _is_unique_constraint(error: sqlite3.IntegrityError) -> bool:
 class SQLiteDatabase:
     """Open short-lived, transaction-scoped SQLite connections."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, read_only: bool = False) -> None:
         self.path = path
+        self.read_only = read_only
 
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -271,7 +290,8 @@ class SQLiteDatabase:
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(self.path, timeout=5.0)
+        target = f"{self.path.resolve().as_uri()}?mode=ro" if self.read_only else self.path
+        connection = sqlite3.connect(target, timeout=5.0, uri=self.read_only)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 5000")
@@ -381,6 +401,7 @@ def _citation_from_row(row: sqlite3.Row) -> MessageCitation:
         chunk_id=row["chunk_id"], source_id=UUID(row["source_id"]),
         source_generation=row["source_generation"], source_title=row["source_title"],
         source_uri=row["source_uri"], position=SourcePosition.model_validate(_load_json(row["position_json"])),
+        excerpt=row["excerpt"],
     )
 
 
@@ -524,8 +545,8 @@ class SQLiteConversationRepository:
                 connection.executemany(
                     """INSERT INTO message_citations
                     (assistant_message_id, display_index, chunk_id, source_id, source_generation,
-                    source_title, source_uri, position_json)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    source_title, source_uri, position_json, excerpt)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     [self._citation_values(citation) for citation in citations],
                 )
                 cursor = connection.execute(
@@ -550,6 +571,7 @@ class SQLiteConversationRepository:
             str(citation.assistant_message_id), citation.display_index, citation.chunk_id,
             str(citation.source_id), citation.source_generation, citation.source_title,
             citation.source_uri, _dump_json(citation.position.model_dump(mode="json")),
+            citation.excerpt,
         )
 
     def delete(self, conversation_id: UUID) -> bool:
@@ -747,6 +769,17 @@ class SQLiteChunkRepository:
             rows = connection.execute(query, parameters).fetchall()
         return [_chunk_from_row(row) for row in rows]
 
+    def active_ids(self, collection_id: UUID, chunk_ids: Sequence[str]) -> set[str]:
+        if not chunk_ids:
+            return set()
+        with self.database.connect() as connection:
+            return {row[0] for row in connection.execute(
+                """SELECT c.id FROM chunks c JOIN sources s ON s.id = c.source_id
+                   AND s.current_generation = c.generation
+                   WHERE c.collection_id = ? AND c.id IN (SELECT value FROM json_each(?))""",
+                (str(collection_id), _dump_json(chunk_ids)),
+            )}
+
     def delete_source_generation(self, source_id: UUID, generation: int) -> int:
         with self.database.connect() as connection:
             cursor = connection.execute(
@@ -764,10 +797,18 @@ class SQLiteChunkRepository:
 
 
 class SQLiteGenerationRepository:
-    """Atomically publish a source generation and its SQLite chunks."""
+    """Publish source metadata, chunks and keyword entries in one transaction."""
 
-    def __init__(self, database: SQLiteDatabase) -> None:
+    def __init__(self, database: SQLiteDatabase, index_keywords: Callable[[sqlite3.Connection, Sequence[Chunk]], None]) -> None:
         self.database = database
+        self.index_keywords = index_keywords
+
+    def indexed_ids(self, source: Source) -> list[str]:
+        key = (str(source.id), source.current_generation)
+        with self.database.connect() as connection:
+            ids = [row[0] for row in connection.execute("SELECT id FROM chunks WHERE source_id = ? AND generation = ?", key)]
+            keywords = {row[0] for row in connection.execute("SELECT chunk_id FROM chunks_fts WHERE source_id = ? AND generation = ?", key)}
+        return ids if set(ids) <= keywords else []
 
     def activate(self, source: Source, chunks: Sequence[Chunk]) -> None:
         values = [
@@ -790,6 +831,10 @@ class SQLiteGenerationRepository:
             )
             if cursor.rowcount == 0:
                 raise SourceNotFoundError(source.id)
+            self.index_keywords(connection, chunks)
+            connection.execute(
+                "DELETE FROM chunks WHERE source_id = ? AND generation <> ?", (str(source.id), source.current_generation)
+            )
 
 
 class SQLiteTaskRepository:

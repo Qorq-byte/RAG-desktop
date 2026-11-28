@@ -193,6 +193,30 @@ def test_search_applies_array_metadata_filters(tmp_path: Path) -> None:
     assert [result.chunk.id for result in results] == ["rag"]
 
 
+def test_date_range_filters_existing_iso_metadata_before_vector_top_k(tmp_path):
+    collection_id = uuid4()
+    base = {"course": "ai", "tags": ["rag", "sqlite"]}
+    records = [
+        ("outside", {**base, "date": "2025-12-31"}),
+        ("undated", base),
+        ("invalid", {**base, "date": "2026-02-30"}),
+        ("missing-tag", {"course": "ai", "tags": ["rag"], "date": "2026-01-01"}),
+        ("other-course", {**base, "course": "math", "date": "2026-01-01"}),
+        ("boundary", {**base, "date": "2026-01-01"}),
+    ]
+    chunks = [make_chunk(chunk_id=key, collection_id=collection_id, source_id=uuid4(), metadata=metadata)
+              for key, metadata in records]
+    with open_store(tmp_path) as store:
+        store.upsert(chunks, [[float(i), 0.0] for i in range(len(chunks))])
+
+    with open_store(tmp_path) as store:
+        assert store.search(collection_id, [0.0, 0.0], 1)[0].chunk.id == "outside"
+        for bounds in ({"date_from": "2026-01-01"}, {"date_from": "2026-01-01", "date_to": "2026-01-01"}):
+            hits = store.search(collection_id, [0.0, 0.0], 1, {**bounds, "tags": ["rag", "sqlite"], "course": "ai"})
+            assert [hit.chunk.id for hit in hits] == ["boundary"]
+        assert not store.search(collection_id, [0.0, 0.0], 1, {"date_to": "2025-12-30"})
+
+
 def test_delete_source_generation_is_precise(tmp_path: Path) -> None:
     collection_id = uuid4()
     source_id = uuid4()

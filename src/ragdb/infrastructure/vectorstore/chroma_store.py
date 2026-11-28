@@ -18,9 +18,9 @@ from pydantic import JsonValue
 from ragdb.domain.enums import RetrievalRoute
 from ragdb.domain.errors import StorageError
 from ragdb.domain.models import Chunk, RetrievedChunk, SourcePosition
-from ragdb.application.metadata import tag_index_key
+from ragdb.application.metadata import date_bounds, filter_tags, normalize_date, tag_index_key
 from ragdb.infrastructure.vectorstore.clients import open_client, close_client
-from ragdb.infrastructure.vectorstore.query import query_collection
+from ragdb.infrastructure.vectorstore.query import query_collection, read_collection
 
 
 ChromaScalar: TypeAlias = str | int | float | bool
@@ -162,23 +162,18 @@ def _build_where(filters: Mapping[str, JsonValue] | None) -> ChromaWhere | None:
         return None
     clauses: list[ChromaWhere] = []
     for key, value in filters.items():
+        if key in {"date_from", "date_to"}:
+            continue
         if key in {"$and", "$or"}:
             raise ValueError("filters 不接受顶层逻辑运算符")
         if value is None:
             raise ValueError(f"不支持的元数据筛选值：{key}")
         if key == "tags":
-            tags = value
-            if isinstance(value, dict) and value.get("$contains") is not None:
-                tags = [value["$contains"]]
-            if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
-                raise ValueError("tags 筛选必须是字符串列表")
-            clauses.extend({tag_index_key(tag): True} for tag in tags)
-        elif key == "date_from":
-            clauses.append({_filter_field("date"): {"$gte": _filter_expression(key, value)}})
-        elif key == "date_to":
-            clauses.append({_filter_field("date"): {"$lte": _filter_expression(key, value)}})
+            clauses.extend({tag_index_key(tag): True} for tag in filter_tags(value))
         else:
             clauses.append({_filter_field(key): _filter_expression(key, value)})
+    if not clauses:
+        return None
     if len(clauses) == 1:
         return clauses[0]
     return {"$and": clauses}
@@ -329,11 +324,20 @@ class ChromaVectorStore:
             count = collection.count()
             if count == 0:
                 return []
+            where = _build_where(filters)
+            start, end = date_bounds(filters or {})
+            eligible = None
+            if start or end:
+                eligible = self._ids_in_date_range(collection, where, start, end)
+                if not eligible:
+                    return []
+                count = len(eligible)
             result = query_collection(collection,
                 directory=self.directory,
                 query_embeddings=[list(query_embedding)],
                 n_results=min(limit, count),
-                where=_build_where(filters),
+                where=where,
+                ids=eligible,
                 include=["documents", "metadatas", "distances"],
             )
         except ChromaError as exc:
@@ -361,6 +365,29 @@ class ChromaVectorStore:
             )
         ]
 
+    def _ids_in_date_range(self, collection, where, start: str | None, end: str | None) -> list[str]:
+        # Existing vector indexes store dates as ISO text. Chroma comparisons
+        # require numbers, so restrict the vector query by matching IDs instead.
+        metadata_key = _filter_field("date")
+        page_size = 1000
+        matches = []
+        offset = 0
+        while True:
+            page = read_collection(collection, self.directory, "get", {
+                "where": where, "limit": page_size, "offset": offset, "include": ["metadatas"],
+            })
+            for chunk_id, metadata in zip(page["ids"], page["metadatas"], strict=True):
+                value = (metadata or {}).get(metadata_key)
+                if isinstance(value, str) and (not start or value >= start) and (not end or value <= end):
+                    try:
+                        if normalize_date(value) == value:
+                            matches.append(chunk_id)
+                    except ValueError:
+                        continue
+            if len(page["ids"]) < page_size:
+                return matches
+            offset += page_size
+
     @_client_operation
     def delete_source_generation(
         self,
@@ -380,9 +407,7 @@ class ChromaVectorStore:
         try:
             existing = collection.get(where=where, include=[])
             ids = existing["ids"]
-            if not ids:
-                return 0
-            collection.delete(ids=ids)
+            self._delete_ids(collection, ids)
             return len(ids)
         except ChromaError as exc:
             raise StorageError("删除 ChromaDB 资料代次失败") from exc
@@ -393,22 +418,31 @@ class ChromaVectorStore:
         collection_id: UUID,
         source_id: UUID,
         current_generation: int,
+        *,
+        current_chunk_ids: Sequence[str] | None = None,
     ) -> int:
         """Remove vectors left by an interrupted generation switch."""
         collection = self._get_collection(collection_id)
         if collection is None:
             return 0
         try:
-            records = collection.get(where={"source_id": str(source_id)}, include=["metadatas"])
-            ids = [
-                chunk_id for chunk_id, metadata in zip(records["ids"], records["metadatas"], strict=True)
-                if metadata is not None and int(metadata["generation"]) != current_generation
-            ]
-            if ids:
-                collection.delete(ids=ids)
+            records = collection.get(where={"source_id": str(source_id)},
+                                     include=["metadatas"] if current_chunk_ids is None else [])
+            if current_chunk_ids is None:
+                ids = [chunk_id for chunk_id, metadata in zip(records["ids"], records["metadatas"], strict=True)
+                       if metadata is not None and int(metadata["generation"]) != current_generation]
+            else:
+                current = set(current_chunk_ids)
+                ids = [chunk_id for chunk_id in records["ids"] if chunk_id not in current]
+            self._delete_ids(collection, ids)
             return len(ids)
         except ChromaError as exc:
             raise StorageError("清理 ChromaDB 孤立资料代次失败") from exc
+
+    def _delete_ids(self, collection: ChromaCollection, ids: Sequence[str]) -> None:
+        batch_size = self._client.get_max_batch_size()
+        for start in range(0, len(ids), batch_size):
+            collection.delete(ids=list(ids[start : start + batch_size]))
 
     @_client_operation
     def delete_collection(self, collection_id: UUID) -> None:
@@ -422,13 +456,24 @@ class ChromaVectorStore:
     @_client_operation
     def has_chunks(self, collection_id: UUID, chunk_ids: Sequence[str]) -> bool:
         """Verify that every requested chunk was persisted in this namespace."""
+        return self._present_chunk_ids(collection_id, chunk_ids) == set(chunk_ids)
+
+    @_client_operation
+    def present_chunk_ids(self, collection_id: UUID, chunk_ids: Sequence[str]) -> set[str]:
+        return self._present_chunk_ids(collection_id, chunk_ids)
+
+    def _present_chunk_ids(self, collection_id: UUID, chunk_ids: Sequence[str]) -> set[str]:
         if not chunk_ids:
-            return True
+            return set()
         collection = self._get_collection(collection_id)
         if collection is None:
-            return False
+            return set()
         try:
-            stored = collection.get(ids=list(chunk_ids), include=[])
-            return set(stored["ids"]) == set(chunk_ids)
+            batch_size = self._client.get_max_batch_size()
+            present = set()
+            for start in range(0, len(chunk_ids), batch_size):
+                batch = list(chunk_ids[start : start + batch_size])
+                present.update(collection.get(ids=batch, include=[])["ids"])
+            return present
         except ChromaError as exc:
             raise StorageError("验证 ChromaDB 暂存向量失败") from exc

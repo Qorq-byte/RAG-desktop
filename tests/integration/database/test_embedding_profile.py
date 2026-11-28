@@ -11,7 +11,7 @@ from ragdb.infrastructure.database.repository import (
     SQLiteEmbeddingProfileRepository,
     embedding_profile_fingerprint,
 )
-from ragdb.infrastructure.database.schema import SCHEMA_SQL, SCHEMA_VERSION
+from ragdb.infrastructure.database.schema import SCHEMA_SQL, SCHEMA_V2_SQL, SCHEMA_V3_SQL, SCHEMA_VERSION
 
 
 def test_profile_initialization_persists_fingerprint_without_secret(tmp_path: Path) -> None:
@@ -46,6 +46,8 @@ def test_v3_schema_upgrades_with_empty_profile_table(tmp_path: Path) -> None:
     path = tmp_path / "v3.sqlite3"
     with sqlite3.connect(path) as connection:
         connection.executescript(SCHEMA_SQL)
+        connection.executescript(SCHEMA_V2_SQL)
+        connection.executescript(SCHEMA_V3_SQL)
         connection.execute("PRAGMA user_version = 3")
 
     database = SQLiteDatabase(path)

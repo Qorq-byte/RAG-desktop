@@ -60,6 +60,7 @@ class RetrievalSettings(ConfigSection):
     keyword_top_k: int = Field(default=20, ge=1)
     result_top_k: int = Field(default=10, ge=1)
     rrf_k: int = Field(default=60, ge=1)
+    keyword_match: Literal["strict", "layered"] = "layered"
 
 
 class CrawlSettings(ConfigSection):
@@ -96,6 +97,8 @@ class ChatSettings(ConfigSection):
     local_timeout_seconds: float = Field(default=120.0, gt=0)
     evidence_limit: int = Field(default=6, ge=1, le=50)
     evidence_character_budget: int = Field(default=12000, ge=500)
+    evidence_policy: Literal["guarded", "unfiltered"] = "guarded"
+    evidence_min_semantic_score: float | None = Field(default=None, ge=0, le=1)
     history_character_budget: int = Field(default=6000, ge=0)
 
 

@@ -33,6 +33,7 @@ overlap_characters = 200
 [retrieval]
 vector_top_k = 20
 keyword_top_k = 20
+keyword_match = "layered" # strict 保留整段短语匹配用于对照
 result_top_k = 10
 rrf_k = 60
 
@@ -67,4 +68,6 @@ cloud_base_url = "https://api.openai.com/v1"
 cloud_timeout_seconds = 60.0
 evidence_limit = 6
 evidence_character_budget = 12000
+evidence_policy = "guarded"
+# evidence_min_semantic_score = 0.54 # 可选，按当前嵌入模型的标注数据校准
 history_character_budget = 6000

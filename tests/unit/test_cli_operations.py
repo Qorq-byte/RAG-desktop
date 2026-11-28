@@ -48,3 +48,38 @@ def test_task_list_and_show_display_persisted_task(tmp_path) -> None:
     assert str(task.id) in listed.stdout
     assert shown.exit_code == 0
     assert "状态：completed" in shown.stdout
+
+
+def test_cli_closes_runtime_even_when_command_exits_with_error(tmp_path, monkeypatch) -> None:
+    config_path = tmp_path / "config.toml"
+    data_dir = tmp_path / "knowledge"
+    _config(config_path, data_dir)
+    database = SQLiteDatabase(data_dir / "ragdb.sqlite3")
+    database.initialize()
+    closed = []
+
+    class Provider:
+        provider_name = "local"
+        model_name = "test"
+
+        def embed_texts(self, texts):
+            return [[0.1, 0.2] for _ in texts]
+
+        def close(self):
+            closed.append("provider")
+
+    monkeypatch.setattr("ragdb.runtime.create_embedding_provider", lambda _settings: Provider())
+    original_close = __import__("ragdb.runtime", fromlist=["ApplicationRuntime"]).ApplicationRuntime.close
+
+    def close(runtime):
+        closed.append("runtime")
+        original_close(runtime)
+
+    monkeypatch.setattr("ragdb.runtime.ApplicationRuntime.close", close)
+    result = runner.invoke(
+        app,
+        ["--config", str(config_path), "search", "query", "--collection", "missing"],
+    )
+
+    assert result.exit_code != 0
+    assert closed == ["runtime", "provider"]

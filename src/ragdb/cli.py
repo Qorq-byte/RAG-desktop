@@ -14,7 +14,6 @@ from ragdb.application.ingestion import IngestionResult, LocalIngestionService, 
 from ragdb.application.metadata import build_ingestion_metadata, build_search_filters
 from ragdb.application.sources import SourceService
 from ragdb.application.search import SearchService
-from ragdb.application.chat import AnswerService
 from ragdb.application.generation import GenerationService, NO_EVIDENCE_ARTIFACT
 from ragdb.config import load_settings
 from ragdb.auth import AuthError, AuthService, account_settings
@@ -36,7 +35,7 @@ from ragdb.infrastructure.database import (
     SQLiteTaskRepository,
 )
 from ragdb.domain.models import OperationLog
-from ragdb.domain.enums import ArtifactType
+from ragdb.domain.enums import ArtifactType, MessageRole
 from ragdb.logging import configure_logging
 from ragdb.infrastructure.parsers import ParserRegistry
 from ragdb.infrastructure.parsers.ocr import TesseractOcr
@@ -46,6 +45,7 @@ from ragdb.infrastructure.github import PublicGitHubImporter
 from ragdb.infrastructure.watcher import DebouncedPathEvents, start_observer
 from ragdb.infrastructure.chat import create_chat_model
 from ragdb.runtime import ApplicationRuntime
+from ragdb.presentation import format_citation, format_source_position
 import time
 
 
@@ -154,12 +154,19 @@ def index_clean_stale(
 
 
 def _collection_service(ctx: typer.Context) -> CollectionService:
-    settings, database = _runtime(ctx)
-    return ApplicationRuntime(settings, database).collection_service()
+    return _application_runtime(ctx).collection_service()
 
 
 def _runtime(ctx: typer.Context):
+    runtime = _application_runtime(ctx)
+    return runtime.settings, runtime.database
+
+
+def _application_runtime(ctx: typer.Context) -> ApplicationRuntime:
     root = ctx.find_root()
+    existing = root.obj.get("application_runtime")
+    if existing is not None:
+        return existing
     settings = root.obj["settings"]
     sensitive_values = []
     if settings.embedding.cloud_api_key is not None:
@@ -171,7 +178,10 @@ def _runtime(ctx: typer.Context):
         settings.storage.data_dir / settings.storage.sqlite_filename
     )
     database.initialize()
-    return settings, database
+    runtime = ApplicationRuntime(settings, database)
+    root.obj["application_runtime"] = runtime
+    root.call_on_close(runtime.close)
+    return runtime
 
 
 def _record_operation(
@@ -185,14 +195,12 @@ def _record_operation(
 
 
 def _local_ingestion_service(ctx: typer.Context) -> tuple[LocalIngestionService, SQLiteCollectionRepository]:
-    settings, database = _runtime(ctx)
-    runtime = ApplicationRuntime(settings, database)
+    runtime = _application_runtime(ctx)
     return runtime.ingestion_service(), runtime.collections
 
 
 def _source_service(ctx: typer.Context) -> tuple[SourceService, SQLiteCollectionRepository]:
-    settings, database = _runtime(ctx)
-    runtime = ApplicationRuntime(settings, database)
+    runtime = _application_runtime(ctx)
     return runtime.source_service(), runtime.collections
 
 
@@ -203,8 +211,7 @@ def _ocr(settings):
 
 
 def _search_service(ctx: typer.Context) -> tuple[SearchService, SQLiteCollectionRepository]:
-    settings, database = _runtime(ctx)
-    runtime = ApplicationRuntime(settings, database)
+    runtime = _application_runtime(ctx)
     return runtime.search_service(), runtime.collections
 
 
@@ -262,16 +269,21 @@ def main(
 
     ctx.ensure_object(dict)
     ctx.obj.update(config_path=config, verbose=verbose)
-    if ctx.invoked_subcommand in ("auth", "version", "doctor"):
+    if ctx.invoked_subcommand in ("auth", "version", "doctor", "evaluate"):
         return
+    _require_verified_account(ctx, load_settings(config_path=config))
+
+
+def _require_verified_account(ctx: typer.Context, settings):
     try:
-        settings = load_settings(config_path=config)
         auth = AuthService(settings.auth)
         try:
             session = auth.restore()
         finally:
             auth.close()
-        ctx.obj.update(session=session, settings=account_settings(settings, session.user_id))
+        scoped = account_settings(settings, session.user_id)
+        ctx.find_root().obj.update(session=session, settings=scoped)
+        return scoped
     except AuthError as error:
         typer.echo(f"登录要求：{error}", err=True)
         raise typer.Exit(ExitCode.USAGE_ERROR) from error
@@ -694,19 +706,9 @@ def search(
         typer.echo(f"[{hit.rank}] {hit.source_title} ({', '.join(hit.routes)})")
         typer.echo(hit.text)
         typer.echo(f"出处：{hit.source_uri}")
-        position = hit.position
-        location: list[str] = []
-        if position.page is not None:
-            location.append(f"第 {position.page} 页")
-        if position.slide is not None:
-            location.append(f"第 {position.slide} 张幻灯片")
-        if position.line_start is not None:
-            end = position.line_end or position.line_start
-            location.append(f"第 {position.line_start}-{end} 行")
-        if position.heading_path:
-            location.append(" / ".join(position.heading_path))
+        location = format_source_position(hit.position)
         if location:
-            typer.echo(f"位置：{'；'.join(location)}")
+            typer.echo(f"位置：{location}")
         scores = hit.scores
         score_parts = [
             f"语义={scores.semantic:.4f}" if scores.semantic is not None else None,
@@ -721,16 +723,19 @@ def search(
 def chat_ask(ctx: typer.Context, question: Annotated[str, typer.Argument()], collection: Annotated[str, typer.Option("--collection", "-c")], session: Annotated[UUID | None, typer.Option("--session")] = None) -> None:
     """依据检索到的资料回答问题。"""
     try:
-        settings, database = _runtime(ctx)
-        search_service, collections = _search_service(ctx)
-        service = AnswerService(search_service, create_chat_model(settings.chat), SQLiteConversationRepository(database), evidence_limit=settings.chat.evidence_limit, evidence_character_budget=settings.chat.evidence_character_budget, history_character_budget=settings.chat.history_character_budget)
-        result = service.ask(_require_collection(collections, collection).id, question, session)
+        runtime = _application_runtime(ctx)
+        target = _require_collection(runtime.collections, collection)
+        service = runtime.answer_service()
+        try:
+            result = service.ask(target.id, question, session)
+        finally:
+            service.close()
     except (RagdbError, RuntimeError, ValueError) as error:
         _exit_for_error(error)
     typer.echo(f"会话 ID：{result.conversation.id}")
     typer.echo(result.content)
     for citation in result.citations:
-        typer.echo(f"[{citation.display_index}] {citation.source_title}：{citation.source_uri}")
+        typer.echo(format_citation(citation))
 
 
 @chat_session_app.command("list")
@@ -754,6 +759,9 @@ def chat_session_show(ctx: typer.Context, session_id: Annotated[UUID, typer.Argu
         _exit_for_error(NotFoundError("指定会话不存在于该知识集合"))
     for message in repository.list_messages(session_id):
         typer.echo(f"{message.role.value}：{message.content}")
+        if message.role is MessageRole.ASSISTANT:
+            for citation in repository.list_citations(message.id):
+                typer.echo(format_citation(citation))
 
 
 @chat_session_app.command("delete")
@@ -776,8 +784,12 @@ def _generate_artifact(ctx: typer.Context, artifact_type: ArtifactType, topic: s
     try:
         settings, database = _runtime(ctx)
         search_service, collections = _search_service(ctx)
-        service = GenerationService(search_service, create_chat_model(settings.chat), SQLiteArtifactRepository(database), evidence_limit=settings.chat.evidence_limit, evidence_character_budget=settings.chat.evidence_character_budget)
-        result = service.generate(_require_collection(collections, collection).id, artifact_type, topic, {"source_id": str(source_id)} if source_id else None)
+        chat_model = create_chat_model(settings.chat)
+        try:
+            service = GenerationService(search_service, chat_model, SQLiteArtifactRepository(database), evidence_limit=settings.chat.evidence_limit, evidence_character_budget=settings.chat.evidence_character_budget)
+            result = service.generate(_require_collection(collections, collection).id, artifact_type, topic, {"source_id": str(source_id)} if source_id else None)
+        finally:
+            chat_model.close()
     except (RagdbError, RuntimeError, ValueError) as error:
         _exit_for_error(error)
     if result is None:

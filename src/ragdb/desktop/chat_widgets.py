@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (
     QSizePolicy, QTextBrowser, QTextEdit, QVBoxLayout, QWidget,
 )
 
+from ragdb.presentation import format_citation
+
 
 class QuestionEditor(QTextEdit):
     returnPressed = Signal()
@@ -132,7 +134,7 @@ class MessageBubble(QFrame):
         self.body.fit_height()
 
     def set_citations(self, citations):
-        self._citations = "\n\n".join(f"[{c.display_index}] {c.source_title}\n{c.source_uri}" for c in citations)
+        self._citations = "\n\n".join(format_citation(citation) for citation in citations)
         self.references.setVisible(bool(citations))
         self.references.setText(f"查看 {len(citations)} 条引用")
 

@@ -54,7 +54,7 @@ def chat(tmp_path):
     service = AnswerService(search, model, repo, evidence_limit=6, evidence_character_budget=1000, history_character_budget=500)
     runtime = SimpleNamespace(conversations=repo, answer_service=lambda: service)
     page = ChatPage(runtime)
-    page.resize(850, 700)
+    page.resize(680, 700)
     page.set_collection(collection.id, "demo", 1)
     page.show()
     yield SimpleNamespace(page=page, repo=repo, collection=collection, release=release, ready=ready, service=service)

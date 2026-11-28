@@ -63,6 +63,7 @@ class MainWindow(QMainWindow):
         self.profile_store = ProfileStore(account_dir.data_dir if account_dir is not None else None)
         self.theme_manager = theme_manager or ThemeManager()
         self.setWindowTitle("ragdb 学习工作台")
+        self.setMinimumSize(720, 520)
         self.resize(1280, 800)
         self.collection_context = CollectionContext()
         self.navigation = SidebarWidget(
@@ -72,7 +73,10 @@ class MainWindow(QMainWindow):
             footer_visible=self.theme_manager.sidebar_footer_visible(),
         )
         self.pages = QStackedWidget()
+        self.pages.setMinimumWidth(0)
         self.detail_panel = DetailPanel()
+        self.detail_panel.setMinimumWidth(0)
+        self._detail_page = None
         self._detail_panel_preference = self.theme_manager.detail_panel_visible()
         self._narrow_layout = False
         self.details = self.detail_panel.content
@@ -106,7 +110,9 @@ class MainWindow(QMainWindow):
                     self.artifacts_page = page
                     page.count_changed.connect(self.refresh_navigation_counts)
                 self.collection_context.changed.connect(page.set_collection)
-                page.details_requested.connect(self.detail_panel.show_text)
+                page.details_requested.connect(lambda text, owner=page: self._show_page_details(owner, text))
+                if index == 2:
+                    page.details_cleared.connect(lambda owner=page: self._clear_page_details(owner))
                 self.pages.addWidget(page)
                 continue
             if runtime is not None and index == 5:
@@ -245,9 +251,22 @@ class MainWindow(QMainWindow):
 
     def select_page(self, index: int) -> None:
         self.pages.setCurrentIndex(index)
+        page = self.pages.currentWidget()
+        if isinstance(page, SearchPage) and self._detail_page is not page:
+            self._clear_page_details(self._detail_page)
+            page.show_details(page.results.currentItem(), None)
         self.top_bar.set_page(PAGES[index])
         self._apply_detail_visibility(index in (2, 3, 4))
         self.refresh_navigation_counts()
+
+    def _show_page_details(self, page, text: str) -> None:
+        self._detail_page = page
+        self.detail_panel.show_text(text)
+
+    def _clear_page_details(self, page) -> None:
+        if page is not None and self._detail_page is page:
+            self._detail_page = None
+            self.details.clear()
 
     def refresh_navigation_counts(self) -> None:
         if self.runtime is None:
@@ -343,13 +362,19 @@ class MainWindow(QMainWindow):
 
     def _apply_responsive_layout(self) -> None:
         narrow = self.width() < 1100
-        if narrow == self._narrow_layout:
-            return
+        compact = self.width() < 900
+        changed = narrow != self._narrow_layout
         self._narrow_layout = narrow
         if narrow:
-            self.navigation.set_collapsed(True)
+            self.navigation.set_collapsed(True, animated=False)
         else:
-            self.navigation.set_collapsed(self.theme_manager.sidebar_collapsed())
+            self.navigation.set_collapsed(self.theme_manager.sidebar_collapsed(), animated=False)
+        for page in (self.pages.widget(index) for index in range(self.pages.count())):
+            setter = getattr(page, "set_compact", None)
+            if setter is not None:
+                setter(compact)
+        if not changed and self.width() >= 900:
+            return
         self._apply_detail_visibility(self.pages.currentIndex() in (2, 3, 4))
 
     def _create_shortcuts(self) -> tuple[QShortcut, ...]:
@@ -416,4 +441,6 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         QThreadPool.globalInstance().waitForDone(5000)
+        if self.runtime is not None and hasattr(self.runtime, "close"):
+            self.runtime.close()
         event.accept()

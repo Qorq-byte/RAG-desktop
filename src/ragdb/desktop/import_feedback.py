@@ -42,4 +42,10 @@ def import_feedback(result) -> tuple[str, str]:
         label, severity = "已跳过（内容未变化或超出限制）", "warning"
     else:
         label, severity = "导入完成", "success"
-    return f"{label}：{format_counts(counts)}", severity
+    summary = f"{label}：{format_counts(counts)}"
+    pending = sum(item.cleanup_pending for item in items)
+    if pending:
+        summary += f" · {pending} 项旧向量待清理，重新导入可重试"
+        if severity == "success":
+            severity = "warning"
+    return summary, severity

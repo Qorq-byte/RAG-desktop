@@ -79,10 +79,13 @@ class PageShell(QWidget):
     def __init__(self, title: str, description: str = "") -> None:
         super().__init__()
         layout = QVBoxLayout(self)
+        self._root_layout = layout
         layout.setContentsMargins(24, 20, 24, 24)
         layout.setSpacing(14)
         header = QHBoxLayout()
+        self._header_layout = header
         labels = QVBoxLayout()
+        self._header_labels = labels
         heading = QLabel(title)
         heading.setProperty("pageTitle", True)
         labels.addWidget(heading)
@@ -97,9 +100,25 @@ class PageShell(QWidget):
         self.actions = QHBoxLayout(self.action_bar)
         self.actions.setContentsMargins(0, 0, 0, 0)
         header.addWidget(self.action_bar)
+        self._compact_actions = False
         layout.addLayout(header)
         self.states = QStackedWidget()
         layout.addWidget(self.states, 1)
+
+    def set_compact(self, compact: bool) -> None:
+        margin = 12 if compact else 24
+        self._root_layout.setContentsMargins(margin, 12 if compact else 20, margin, margin)
+        self._root_layout.setSpacing(10 if compact else 14)
+        self.setMinimumWidth(0)
+        if compact != self._compact_actions:
+            if compact:
+                self._header_layout.removeWidget(self.action_bar)
+                self._header_labels.addWidget(self.action_bar)
+                self.actions.setSpacing(6)
+            else:
+                self._header_labels.removeWidget(self.action_bar)
+                self._header_layout.addWidget(self.action_bar)
+            self._compact_actions = compact
 
     def set_content(self, widget: QWidget) -> None:
         self.states.addWidget(widget)

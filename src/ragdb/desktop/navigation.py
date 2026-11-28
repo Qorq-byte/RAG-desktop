@@ -306,7 +306,7 @@ class SidebarWidget(QWidget):
         self.set_collapsed(collapsed)
         self.user_collapsed_changed.emit(collapsed)
 
-    def set_collapsed(self, collapsed: bool) -> None:
+    def set_collapsed(self, collapsed: bool, *, animated: bool = True) -> None:
         if collapsed == self._collapsed:
             return
         self._collapsed = collapsed
@@ -320,7 +320,8 @@ class SidebarWidget(QWidget):
             label.setVisible(not collapsed)
         for button in self.buttons:
             button.set_collapsed(collapsed)
-        if self.reduce_motion:
+        if self.reduce_motion or not animated:
+            self.width_animation.stop()
             self.set_sidebar_width(target)
         else:
             self.width_animation.stop()

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from ragdb.desktop.components import PageShell, ResultCard, StatusBadge
+from ragdb.desktop.metadata_dialog import edit_metadata
 from ragdb.desktop.workers import BackgroundTask
 from ragdb.desktop.chat_page import ChatPage
 from ragdb.domain.enums import ArtifactType
@@ -32,7 +33,7 @@ class AsyncPage(PageShell):
         self.collection_id = None
         self.generation = 0
         self._tasks = set()
-        self._task_in_flight = False
+        self._active_task = None
         self.feedback = StatusBadge("等待操作", "success")
         self.actions.addWidget(self.feedback)
 
@@ -45,34 +46,37 @@ class AsyncPage(PageShell):
         self.feedback.style().unpolish(self.feedback)
         self.feedback.style().polish(self.feedback)
 
-    def run_task(self, function, success, trigger=None, success_message: str = "已完成") -> bool:
-        if self._task_in_flight:
+    def run_task(self, function, success, trigger=None, success_message: str = "已完成", *, on_failure=None) -> bool:
+        if self._active_task is not None:
             self._set_feedback("当前操作尚未完成", "warning")
             return False
         token = (self.collection_id, self.generation)
-        self._task_in_flight = True
         if trigger is not None:
             trigger.setEnabled(False)
         self._set_feedback("处理中…", "warning")
         task = BackgroundTask(token, function)
+        self._active_task = task
         self._tasks.add(task)
 
         def completed(current, result):
-            if current == (self.collection_id, self.generation):
+            if self._active_task is task and current == (self.collection_id, self.generation):
                 success(result)
                 self._set_feedback(success_message, "success")
 
         def failed(current, error):
-            if current == (self.collection_id, self.generation):
+            if self._active_task is task and current == (self.collection_id, self.generation):
+                if on_failure is not None:
+                    on_failure()
                 self._set_feedback(f"失败：{error}", "failure")
 
         task.signals.succeeded.connect(completed)
         task.signals.failed.connect(failed)
-        def finished(_token, current=task):
-            self._tasks.discard(current)
-            self._task_in_flight = False
-            if trigger is not None:
-                trigger.setEnabled(True)
+        def finished(_token):
+            self._tasks.discard(task)
+            if self._active_task is task:
+                self._active_task = None
+                if trigger is not None:
+                    trigger.setEnabled(True)
 
         task.signals.finished.connect(finished)
         QThreadPool.globalInstance().start(task)
@@ -86,8 +90,11 @@ class AsyncPage(PageShell):
 
 
 class SearchPage(AsyncPage):
+    details_cleared = Signal()
+
     def __init__(self, runtime) -> None:
         super().__init__(runtime, "检索", "用关键词定位资料中的原始证据。")
+        self.filters = {}
         content = QWidget()
         layout = QVBoxLayout(content)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -99,10 +106,13 @@ class SearchPage(AsyncPage):
         self.query.setPlaceholderText("搜索概念、事实或代码符号")
         self.search_button = QPushButton("检索")
         self.search_button.setProperty("primary", True)
+        self.filter_button = QPushButton("筛选")
         row.addWidget(self.query, 1)
+        row.addWidget(self.filter_button)
         row.addWidget(self.search_button)
         layout.addWidget(search_bar)
-        self.result_caption = QLabel("结果会按相关性排序，并保留来源位置。")
+        self.result_caption = QLabel("请选择知识集合后开始检索。")
+        self.result_caption.setTextFormat(Qt.TextFormat.PlainText)
         self.result_caption.setProperty("muted", True)
         layout.addWidget(self.result_caption)
         self.results = QListWidget()
@@ -110,23 +120,54 @@ class SearchPage(AsyncPage):
         layout.addWidget(self.results, 1)
         self.set_content(content)
         self.search_button.clicked.connect(self.search)
+        self.filter_button.clicked.connect(self.configure_filters)
         self.query.returnPressed.connect(self.search)
         self.results.currentItemChanged.connect(self.show_details)
+
+    def set_collection(self, collection_id, name: str, generation: int) -> None:
+        if (collection_id, generation) == (self.collection_id, self.generation):
+            return
+        super().set_collection(collection_id, name, generation)
+        self._reset_search()
+
+    def configure_filters(self) -> None:
+        filters = edit_metadata(self, self.filters, for_search=True)
+        if filters is None or filters == self.filters:
+            return
+        self.filters = filters
+        self.filter_button.setText(f"筛选 ({len(filters)})" if filters else "筛选")
+        self._reset_search()
+        if self.collection_id and self.query.text().strip():
+            self.search()
+
+    def _reset_search(self) -> None:
+        self._active_task = None
+        self.search_button.setEnabled(True)
+        self._set_feedback("等待操作", "success")
+        self._clear_results("输入关键词开始检索。" if self.collection_id else "请选择知识集合后开始检索。")
 
     def search(self) -> None:
         if not self.require_collection() or not self.query.text().strip():
             return
         query, collection_id = self.query.text().strip(), self.collection_id
-        self.run_task(
-            lambda: self.runtime.search_service().search(collection_id, query),
+        filters = self.filters
+        started = self.run_task(
+            lambda: self.runtime.search_service().search(collection_id, query, filters=filters),
             self.show_results,
             self.search_button,
             "检索完成",
+            on_failure=lambda: self._clear_results("检索失败，可使用当前关键词重试。"),
         )
+        if started:
+            self._clear_results(f"正在检索「{query}」…")
+
+    def _clear_results(self, caption: str) -> None:
+        self.results.clear()
+        self.result_caption.setText(caption)
+        self.details_cleared.emit()
 
     def show_results(self, hits) -> None:
-        self.results.clear()
-        self.result_caption.setText(f"找到 {len(hits)} 条证据")
+        self._clear_results(f"找到 {len(hits)} 条证据")
         for hit in hits:
             item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, hit)
@@ -137,12 +178,12 @@ class SearchPage(AsyncPage):
                 item, ResultCard(hit.source_title, hit.text[:190], metadata)
             )
         if not hits:
-            self.result_caption.setText(
-                "没有找到证据。请尝试更具体的关键词，或先导入相关资料。"
-            )
+            self.result_caption.setText("没有找到匹配资料。请调整筛选条件或关键词。" if self.filters
+                                        else "没有找到证据。请尝试更具体的关键词，或先导入相关资料。")
 
     def show_details(self, current, _previous) -> None:
         if current is None:
+            self.details_cleared.emit()
             return
         hit = current.data(Qt.ItemDataRole.UserRole)
         self.details_requested.emit(
@@ -168,6 +209,7 @@ class ArtifactsPage(AsyncPage):
         for widget in (self.kind, self.topic, self.generate_button, delete):
             self.actions.addWidget(widget)
         splitter = QSplitter(Qt.Orientation.Horizontal)
+        self._content_splitter = splitter
         history = QFrame()
         history.setProperty("card", True)
         history_layout = QVBoxLayout(history)
@@ -181,6 +223,8 @@ class ArtifactsPage(AsyncPage):
         self.content = QTextBrowser()
         self.content.setPlaceholderText("选择产物后查看内容与引用。")
         preview_layout.addWidget(self.content, 1)
+        self._history_panel = history
+        self._preview_panel = preview
         splitter.addWidget(history)
         splitter.addWidget(preview)
         splitter.setStretchFactor(1, 2)
@@ -188,6 +232,14 @@ class ArtifactsPage(AsyncPage):
         self.generate_button.clicked.connect(self.generate)
         delete.clicked.connect(self.delete)
         self.items.currentItemChanged.connect(self.show_artifact)
+
+    def set_compact(self, compact: bool) -> None:
+        super().set_compact(compact)
+        self._content_splitter.setOrientation(
+            Qt.Orientation.Vertical if compact else Qt.Orientation.Horizontal
+        )
+        self._history_panel.setMinimumWidth(0)
+        self._history_panel.setMinimumHeight(120 if compact else 0)
 
     def set_collection(self, collection_id, name: str, generation: int) -> None:
         super().set_collection(collection_id, name, generation)

@@ -21,6 +21,7 @@ class OperationsPage(AsyncPage):
         self.actions.addWidget(refresh)
         self.actions.addWidget(diagnose)
         tabs = QTabWidget()
+        self._tabs = tabs
         self.tasks_view = QTextBrowser()
         self.logs_view = QTextBrowser()
         self.diagnostics_view = QTextBrowser()
@@ -38,6 +39,12 @@ class OperationsPage(AsyncPage):
         self.refresh_timer.setInterval(2000)
         self.refresh_timer.timeout.connect(self.refresh)
         self.refresh()
+
+    def set_compact(self, compact: bool) -> None:
+        super().set_compact(compact)
+        self._tabs.setTabPosition(QTabWidget.TabPosition.West if compact else QTabWidget.TabPosition.North)
+        self._tabs.tabBar().setExpanding(not compact)
+        self._tabs.setUsesScrollButtons(True)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)

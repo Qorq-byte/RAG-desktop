@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from ragdb.desktop.components import PageShell, StatCard, StatusBadge
+from ragdb.desktop.metadata_dialog import edit_metadata
 from ragdb.desktop.workers import BackgroundTask
 from ragdb.desktop.import_feedback import import_feedback
 
@@ -136,6 +137,8 @@ class CollectionsPage(PageShell):
         self.runtime = runtime
         self._tasks = set()
         self._import_in_flight = False
+        self._import_metadata = {}
+        self._metadata_collection_id = None
         create = QPushButton("新建集合")
         create.setProperty("primary", True)
         delete = QPushButton("删除集合")
@@ -145,6 +148,8 @@ class CollectionsPage(PageShell):
         self.import_button.setText("导入资料")
         self.import_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.import_button)
+        self._metadata_action = menu.addAction("设置本次导入元数据…", self.configure_import_metadata)
+        menu.addSeparator()
         for label, callback in (
             ("文件", self.import_file),
             ("目录", self.import_directory),
@@ -159,6 +164,7 @@ class CollectionsPage(PageShell):
             self.actions.addWidget(widget)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
+        self._content_splitter = splitter
         collection_panel = QFrame()
         collection_panel.setProperty("card", True)
         collection_panel.setMinimumWidth(220)
@@ -194,6 +200,8 @@ class CollectionsPage(PageShell):
             2, QHeaderView.ResizeMode.ResizeToContents
         )
         right.addWidget(self.sources, 1)
+        self._collection_panel = collection_panel
+        self._source_panel = source_panel
         splitter.addWidget(collection_panel)
         splitter.addWidget(source_panel)
         splitter.setStretchFactor(1, 1)
@@ -205,6 +213,15 @@ class CollectionsPage(PageShell):
         delete_source.clicked.connect(self.delete_source)
         self.collections.currentItemChanged.connect(self._select)
         self.refresh()
+
+    def set_compact(self, compact: bool) -> None:
+        super().set_compact(compact)
+        self._content_splitter.setOrientation(
+            Qt.Orientation.Vertical if compact else Qt.Orientation.Horizontal
+        )
+        self._collection_panel.setMinimumWidth(0)
+        self._collection_panel.setMaximumWidth(16777215 if compact else 320)
+        self._collection_panel.setMinimumHeight(120 if compact else 0)
 
     def refresh(self, *, selected_id=None) -> bool:
         current = self.collections.currentItem()
@@ -251,10 +268,13 @@ class CollectionsPage(PageShell):
 
     def _select(self, current, _previous) -> None:
         self.sources.setRowCount(0)
+        collection = current.data(Qt.ItemDataRole.UserRole) if current is not None else None
+        if self._metadata_collection_id != (collection.id if collection else None):
+            self._metadata_collection_id = collection.id if collection else None
+            self._set_import_metadata({})
         if current is None:
             self.collection_selected.emit(None, "未选择集合")
             return
-        collection = current.data(Qt.ItemDataRole.UserRole)
         self.collection_selected.emit(collection.id, collection.name)
         for source in self.runtime.source_service().list_for_collection(collection):
             row = self.sources.rowCount()
@@ -272,11 +292,28 @@ class CollectionsPage(PageShell):
             return None
         return item.data(Qt.ItemDataRole.UserRole)
 
-    def _run(self, collection, function, kind: str = "file") -> None:
+    def configure_import_metadata(self) -> None:
+        if self._collection() is None:
+            return
+        metadata = edit_metadata(self, self._import_metadata)
+        if metadata is not None:
+            self._set_import_metadata(metadata)
+
+    def _set_import_metadata(self, metadata) -> None:
+        self._import_metadata = metadata
+        self._metadata_action.setText("本次导入元数据（已设置）…" if metadata else "设置本次导入元数据…")
+        self.import_button.setToolTip("下一次导入将使用已设置的元数据" if metadata else "导入资料")
+
+    def _run_import(self, collection, function, kind: str = "file") -> None:
+        metadata = self._import_metadata
+        if self._run(collection, lambda: function(metadata), kind):
+            self._set_import_metadata({})
+
+    def _run(self, collection, function, kind: str = "file") -> bool:
         if self._import_in_flight:
             self.feedback.setText("当前导入尚未完成")
             self.feedback.setProperty("status", "warning")
-            return
+            return False
         self._import_in_flight = True
         self.import_button.setEnabled(False)
         self.feedback.setText("正在导入…")
@@ -295,6 +332,7 @@ class CollectionsPage(PageShell):
 
         task.signals.finished.connect(finished)
         QThreadPool.globalInstance().start(task)
+        return True
 
     def _import_failed(self, _token, error: str) -> None:
         item = self.collections.currentItem()
@@ -317,54 +355,64 @@ class CollectionsPage(PageShell):
 
     def import_file(self) -> None:
         collection = self._collection()
+        if collection is None:
+            return
         path, _ = QFileDialog.getOpenFileName(self, "导入文件")
-        if collection and path:
-            self._run(
+        if path:
+            self._run_import(
                 collection,
-                lambda: self.runtime.ingestion_service().ingest_file(
-                    collection, Path(path)
+                lambda metadata: self.runtime.ingestion_service().ingest_file(
+                    collection, Path(path), metadata
                 ),
             )
 
     def import_directory(self) -> None:
         collection = self._collection()
+        if collection is None:
+            return
         path = QFileDialog.getExistingDirectory(self, "导入目录")
-        if collection and path:
-            self._run(
+        if path:
+            self._run_import(
                 collection,
-                lambda: self.runtime.ingestion_service().ingest_directory(
-                    collection, Path(path)
+                lambda metadata: self.runtime.ingestion_service().ingest_directory(
+                    collection, Path(path), metadata
                 ),
                 kind="directory",
             )
 
     def import_text(self) -> None:
         collection = self._collection()
+        if collection is None:
+            return
         text, accepted = QInputDialog.getMultiLineText(self, "导入文本", "内容")
-        if collection and accepted and text.strip():
-            self._run(
+        if accepted and text.strip():
+            self._run_import(
                 collection,
-                lambda: self.runtime.ingestion_service().ingest_text(
-                    collection, text, "手动文本"
+                lambda metadata: self.runtime.ingestion_service().ingest_text(
+                    collection, text, "手动文本", metadata
                 ),
                 kind="text",
             )
 
     def import_web(self) -> None:
         collection = self._collection()
+        if collection is None:
+            return
         url, accepted = QInputDialog.getText(self, "导入网页", "URL")
-        if collection and accepted and url.strip():
-            self._run(
-                collection, lambda: self.runtime.ingest_web(collection, url.strip()), kind="web",
+        if accepted and url.strip():
+            self._run_import(
+                collection, lambda metadata: self.runtime.ingest_web(collection, url.strip(), metadata), kind="web",
             )
 
     def import_repository(self) -> None:
         collection = self._collection()
+        if collection is None:
+            return
         url, accepted = QInputDialog.getText(self, "导入 GitHub", "公开仓库 URL")
-        if collection and accepted and url.strip():
-            self._run(
+        if accepted and url.strip():
+            self._run_import(
                 collection,
-                lambda: self.runtime.ingest_repository(collection, url.strip()),
+                lambda metadata: self.runtime.ingest_repository(collection, url.strip(), metadata),
                 kind="repository",
             )
 

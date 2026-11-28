@@ -10,7 +10,8 @@ from PySide6.QtCore import QSettings, QThreadPool, Qt
 
 from ragdb.desktop.window import MainWindow, PAGES
 from ragdb.desktop.workers import BackgroundTask
-from ragdb.domain.models import Collection
+from ragdb.domain.enums import RetrievalRoute
+from ragdb.domain.models import Collection, SearchHit
 from ragdb.desktop.components import (
     DetailPanel,
     EmptyState,
@@ -65,6 +66,28 @@ def test_narrow_window_collapses_navigation_and_details() -> None:
     assert window.navigation.collapsed is True
     assert window.detail_panel.isHidden()
     window.close()
+
+
+def test_workbench_fits_tablet_and_small_windows_with_compact_page_layout() -> None:
+    window = MainWindow(_Runtime())
+    window.show()
+    try:
+        window.select_page(2)
+        for width in (1024, 768):
+            window.resize(width, 768)
+            APPLICATION.processEvents()
+            assert window.width() == width
+            assert window.navigation.collapsed is True
+            assert window.navigation.width() == 68
+            assert window.detail_panel.isHidden()
+            assert window.pages.width() >= width - 100
+
+        assert window.pages.widget(1)._content_splitter.orientation() == Qt.Orientation.Vertical
+        assert window.pages.widget(4)._content_splitter.orientation() == Qt.Orientation.Vertical
+        assert window.pages.widget(5)._tabs.tabPosition().name == "West"
+        assert window.pages.widget(4)._header_labels.indexOf(window.pages.widget(4).action_bar) >= 0
+    finally:
+        window.close()
 
 
 def test_navigation_counts_follow_collections_and_learning_artifacts() -> None:
@@ -176,6 +199,122 @@ def test_collection_selection_updates_global_context_and_overview() -> None:
 
     assert window.collection_context.collection_name == "人工智能"
     assert "人工智能" in window.overview_page.summary.text()
+    window.close()
+
+
+def test_search_clears_previous_collection_results_and_details() -> None:
+    runtime = _Runtime()
+    first = runtime.collections.items[0]
+    second = Collection(name="另一集合")
+    runtime.collections.items.append(second)
+    hit = SearchHit(rank=1, chunk_id="first", source_id=first.id, source_title="第一集合资料",
+                    source_uri="manual://first", text="第一集合正文", routes=(RetrievalRoute.KEYWORD,))
+    runtime.search_service = lambda: SimpleNamespace(search=lambda *_, **_kwargs: [hit])
+    window = MainWindow(runtime)
+    window.resize(768, 768)
+    window.select_page(3)
+    window.chat_page.details_requested.emit("问答页面的引用")
+    window.select_page(2)
+    assert window.details.toPlainText() == ""
+    page = window.pages.currentWidget()
+    window.collections_page.collections.setCurrentRow(0)
+    page.query.setText("关键词")
+    page.search()
+    assert QThreadPool.globalInstance().waitForDone(2000)
+    APPLICATION.processEvents()
+    page.results.setCurrentRow(0)
+    assert "第一集合正文" in window.details.toPlainText()
+
+    window.collections_page.collections.setCurrentRow(1)
+    assert page.collection_id == second.id
+    assert page.results.count() == 0
+    assert window.details.toPlainText() == ""
+    assert page.result_caption.text() == "输入关键词开始检索。"
+    window.close()
+
+
+def test_switching_collection_can_search_while_prior_request_is_pending() -> None:
+    runtime = _Runtime()
+    first = runtime.collections.items[0]
+    second = Collection(name="另一集合")
+    runtime.collections.items.append(second)
+    old_started, old_release = Event(), Event()
+    calls = []
+    hit = SearchHit(rank=1, chunk_id="first", source_id=first.id, source_title="旧结果",
+                    source_uri="manual://first", text="旧正文", routes=(RetrievalRoute.KEYWORD,))
+
+    def search(collection_id, _query, filters):
+        calls.append((collection_id, filters))
+        if collection_id == first.id:
+            old_started.set()
+            assert old_release.wait(5)
+            return [hit]
+        raise RuntimeError("连接失败")
+
+    runtime.search_service = lambda: SimpleNamespace(search=search)
+    window = MainWindow(runtime)
+    window.select_page(2)
+    page = window.pages.currentWidget()
+    window.collections_page.collections.setCurrentRow(0)
+    page.query.setText("关键词")
+    page.search()
+    try:
+        assert old_started.wait(2)
+        window.collections_page.collections.setCurrentRow(1)
+        assert page.search_button.isEnabled()
+        page.search()
+    finally:
+        old_release.set()
+
+    assert QThreadPool.globalInstance().waitForDone(2000)
+    APPLICATION.processEvents()
+    assert calls == [(first.id, {}), (second.id, {})]
+    assert page.results.count() == 0
+    assert page.query.text() == "关键词"
+    assert page.feedback.text() == "失败：连接失败"
+    assert page.result_caption.text() == "检索失败，可使用当前关键词重试。"
+    assert page.search_button.isEnabled()
+    window.close()
+
+
+def test_search_filter_change_replaces_same_collection_request(monkeypatch) -> None:
+    runtime = _Runtime()
+    collection = runtime.collections.items[0]
+    old_started, release = Event(), Event()
+    calls = []
+    old = SearchHit(rank=1, chunk_id="old", source_id=collection.id, source_title="未筛选结果",
+                    source_uri="manual://old", text="旧结果正文", routes=(RetrievalRoute.KEYWORD,))
+    filtered = old.model_copy(update={"chunk_id": "filtered", "source_title": "筛选后结果"})
+    criteria = {"tags": ["rag"], "date_from": "2026-01-01"}
+
+    def search(collection_id, _query, filters):
+        assert collection_id == collection.id
+        calls.append(filters)
+        if not filters:
+            old_started.set()
+            assert release.wait(5)
+            return [old]
+        return [filtered]
+
+    runtime.search_service = lambda: SimpleNamespace(search=search)
+    monkeypatch.setattr("ragdb.desktop.study_pages.edit_metadata", lambda *_args, **_kwargs: criteria)
+    window = MainWindow(runtime)
+    window.select_page(2)
+    page = window.pages.currentWidget()
+    window.collections_page.collections.setCurrentRow(0)
+    page.query.setText("关键词")
+    page.search()
+    try:
+        assert old_started.wait(2)
+        page.filter_button.click()
+    finally:
+        release.set()
+    assert QThreadPool.globalInstance().waitForDone(2000)
+    APPLICATION.processEvents()
+    assert calls == [{}, criteria]
+    assert page.filter_button.text() == "筛选 (2)"
+    assert page.results.count() == 1
+    assert page.results.item(0).data(Qt.ItemDataRole.UserRole) == filtered
     window.close()
 
 
@@ -545,7 +684,7 @@ def test_runtime_pages_use_new_information_architecture() -> None:
     window = MainWindow(_Runtime())
 
     assert window.collections_page.sources.columnCount() == 3
-    assert window.pages.widget(2).result_caption.text().startswith("结果")
+    assert window.pages.widget(2).result_caption.text() == "请选择知识集合后开始检索。"
     tabs = window.pages.widget(5).states.currentWidget()
     assert tabs.count() == 5
     assert tabs.tabText(4) == "备份与恢复"

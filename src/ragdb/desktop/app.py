@@ -14,6 +14,7 @@ from ragdb.desktop.auth_page import AuthPage
 from ragdb.desktop.startup import WelcomeWindow
 from ragdb.desktop.theme import ThemeManager
 from ragdb.desktop.workers import BackgroundTask
+from ragdb.logging import configure_logging
 
 
 def main() -> int:
@@ -43,8 +44,19 @@ def main() -> int:
             if verified.user_id != state["session"].user_id:
                 raise RuntimeError("登录账号已变更，请重新打开工作台。")
             state["session"] = verified
+            runtime_settings = account_settings(settings, verified.user_id)
+            sensitive_values = [
+                secret.get_secret_value()
+                for secret in (runtime_settings.embedding.cloud_api_key, runtime_settings.chat.cloud_api_key)
+                if secret is not None
+            ]
+            configure_logging(
+                runtime_settings.log_level,
+                runtime_settings.storage.data_dir / "logs" / "ragdb.log",
+                sensitive_values,
+            )
             return ApplicationRuntime.from_config(
-                options.config, settings=account_settings(settings, verified.user_id)
+                options.config, settings=runtime_settings
             )
 
         def create_workbench(runtime, manager):

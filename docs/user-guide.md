@@ -1,6 +1,6 @@
 # RAGDB 进阶使用指南
 
-适用于 v0.2.0 安装版及当前源码。初次使用请先阅读 [README 的桌面入门流程](../README.md#桌面使用教程)。本文保留配置、CLI、桌面交互和索引维护细节。
+适用于 v0.3.0 安装版及当前源码。初次使用请先阅读 [README 的桌面入门流程](../README.md#桌面使用教程)。本文保留配置、CLI、桌面交互和索引维护细节。
 
 ## 要求与安装
 
@@ -93,6 +93,8 @@ uv run ragdb ingest text "RAG 将检索结果注入生成提示词。" --collect
 uv run ragdb search "注意力机制如何工作？" --collection ai-notes --tag transformer
 uv run ragdb search "向量检索" --collection ai-notes --date-from 2026-01-01
 ```
+
+关键词检索优先返回精确短语命中，再为中文长问检查 BM25 排在前列的候选。补召回要求多个不同的相邻双字片段重合，并保留查询中的英文术语、错误码和代码标识要求。各层都应用同一组集合与元数据条件。已有全文索引可直接使用。
 
 ## 检索增强问答
 
@@ -201,6 +203,14 @@ uv run ragdb log list --collection ai-notes
 
 旧版没有写入的导入记录不会自动补齐。本项修复已包含在 v0.1.1 安装包中。见[导入记录修复验收](acceptance/2026-09-27-import-records.md)。
 
+### 检索诊断与运行时缓存
+
+运行时会在同一桌面会话内复用当前嵌入适配器和已启用的重排器，避免每次打开检索或问答页面都重新构造模型；窗口关闭时释放这些适配器。更换嵌入模型、地址或凭据后，对应缓存会失效，重建完成后使用新的活动配置。
+
+CLI 的单条命令也会在命令结束时复用并关闭同一个运行时；即使命令因资料不存在或存储错误提前退出，也会执行适配器清理。
+
+将 `log_level` 临时设为 `DEBUG`，即可在控制台和 `.data/logs/ragdb.log` 查看不含问题正文的检索诊断：嵌入、向量检索、关键词检索、融合和重排各阶段耗时，以及各阶段候选数量。日志不会记录 API Key 或查询文本；恢复为 `INFO` 可减少诊断噪声。
+
 ## 数据与隐私
 
 默认数据保存在 `.data/`，其中包含 SQLite、Chroma 索引和仓库导入缓存；该目录已被 Git 忽略。使用云端嵌入时，待嵌入的文本会发送至你配置的服务。请勿将 `.env`、API Key 或本地知识库数据提交到版本控制。
@@ -243,7 +253,7 @@ uv run python -m ragdb.desktop.app
 
 侧边栏底部提供参考设计的**扇形图片轮播**：七张卡片错峰入场，悬停时抬升并让相邻卡片让位；将鼠标放在图片区域，向下滚动查看下一张、向上滚动查看上一张；支持触控板及聚焦卡片区域后的左右方向键，循环浏览十张本地图片。连续滚动会立即更新切换目标，中途反向也能平滑衔接，无需等待上一张动画结束。点击底部 **“移除底部卡片”** 隐藏整个组件，点击 **“添加底部卡片”** 恢复，重启后保留选择。折叠导航会暂时隐藏卡片；窗口高度不足时显示调整窗口的提示，空间足够后自动恢复。支持深浅主题与减少动效，运行时无需联网。
 
-侧栏可拖拽调整宽度，宽度、折叠状态和详情栏开合状态会在下次启动时恢复。窗口较窄时会临时收起侧栏和详情栏，并在恢复宽度后回到你的偏好。常用快捷键：`Ctrl+1` 至 `Ctrl+6` 切换页面，`Ctrl+B` 折叠或展开侧栏，`Esc` 关闭详情栏。
+侧栏可拖拽调整宽度，宽度、折叠状态和详情栏开合状态会在下次启动时恢复。窗口宽度低于 1100 像素时会临时收起侧栏和详情栏，低于 900 像素时集合资料、学习产物改为上下布局，任务标签改为侧向标签。窗口恢复宽度后会回到你的偏好。工作台支持 720 像素以上的窄窗口。常用快捷键：`Ctrl+1` 至 `Ctrl+6` 切换页面，`Ctrl+B` 折叠或展开侧栏，`Esc` 关闭详情栏。
 
 ### 实时问答
 
@@ -254,6 +264,10 @@ uv run python -m ragdb.desktop.app
 在“问答”选择集合后，输入问题按Enter发送，Shift+Enter换行。问题靠右立即显示，回答靠左逐步出现；检索、连接模型、生成阶段和耗时实时更新。生成过程中可点“停止生成”；失败或停止后可重试，已显示的部分回答会留在当前页面并标记未保存。
 
 回答支持Markdown、代码块、复制和引用详情；上滚查看历史时不会强制滚回底部，可点“回到最新回答”。历史会话中的引用也能重新查看。完整成功的问答才会保存；部分回答不进入后续模型上下文。服务明确不支持流式时，可手动选择“非流式重试”。停止须等待当前检索或网络操作返回，不会强制终止后台线程。
+
+桌面和 CLI 问答默认使用 `[chat]` 中的 `evidence_policy = "guarded"`。证据先经过候选筛选和字数预算。若问题包含明确的代码标识、命令参数或 HTTP 状态码，本轮实际入模的证据须覆盖这些标识。资料不足时，应用直接显示提示并保存无引用的会话轮次。
+
+本地 `BAAI/bge-small-zh-v1.5` 的纯向量候选使用 `0.54` 分数门槛，关键词命中仍可入选。这个值对应当前 Chroma 距离转换后的分数。其他嵌入模型默认使用标识校验，可在同一节设置 `evidence_min_semantic_score`，按自己的标注数据校准。`evidence_policy = "unfiltered"` 可用于与原有入模逻辑对照。
 
 此交互已随 v0.1.1 发布；详见[问答验收](acceptance/2026-09-27-chat-conversation.md)。
 
@@ -317,21 +331,42 @@ uv run ragdb-gui --config D:/restored-library/config.toml
 ### 检索质量评估
 
 ```powershell
-# 临时合成库，使用当前配置的真实嵌入模型
-uv run ragdb evaluate run report.json
+# 临时合成库，使用示例配置中的本地嵌入模型
+uv run ragdb --config config.example.toml evaluate run report.json
 # 无需模型服务的离线管线冒烟
 uv run ragdb evaluate run offline-report.json --offline
 # 对已有集合使用自己的标注
 uv run ragdb evaluate run my-report.json --dataset labels.json --collection 我的集合 --k 5
 ```
 
-自定义标注格式：`{"name":"my-eval","queries":[{"id":"q1","query":"问题","relevant":{"完整资料URI":1}}]}`。每条查询须至少一个正数相关性标注，可附加 `filters`。输出来源级 Recall@K、MRR@K、nDCG@K、延迟及逐题排名。默认 Recall≥0.8、MRR≥0.75；未达标退出码1并保留报告，可用 `--min-recall`、`--min-mrr` 调整。已有报告不覆盖。默认基准只使用内置合成资料；使用云端嵌入时，这些资料和查询会发送给所选服务。内置16题通过不代表全部用户资料质量。
+临时基准无需账号，`--offline` 使用字符双字哈希嵌入并跳过模型重排。`--collection` 需要已验证账号及标注文件，使用该账号现有集合的活动嵌入配置。为方便比较，请在评估期间暂停导入、删除和重建，并使用相同的标注文件与模型配置。使用云端嵌入时，查询会发送给所选服务，临时基准还会发送合成资料。
+
+可用以下 JSON 结构标注已有集合。相关性分值须为正数，`filters` 为可选字段。资料默认使用完整来源 URI 标识，带 `evaluation_id` 的评估资料使用该值。无答案题设为 `expect_no_answer: true` 并保留空 `relevant`，数据集至少包含一道有相关资料的题。
+
+```json
+{
+  "name": "my-eval",
+  "queries": [
+    {"id": "q1", "query": "问题", "relevant": {"完整资料URI": 1}},
+    {"id": "q2", "query": "资料中没有答案的问题", "expect_no_answer": true, "relevant": {}}
+  ]
+}
+```
+
+- `metrics_at_k` 提供来源级 Recall、MRR 和 nDCG，涵盖 K 为 1、3、5、10 和自定义值。`--k` 决定阈值使用的 K。默认门槛为 Recall≥0.8、MRR≥0.75，未达标时保留报告并退出 1。已有报告会保留原内容。
+- `ranked_chunks` 保留逐题的向量、关键词、融合、可选重排和最终切片。`stage_recall` 按各阶段实际候选数统计相关来源覆盖。`diagnosis` 结合活动索引记录区分未入索引、未进候选、排名截断和证据预算截断。
+- `evidence` 使用工作台的证据选取逻辑，记录入模的切片 ID 和字符数。无答案题单独统计关键词候选、取回结果与入模证据。报告衡量检索和证据覆盖，回答正确性需要单独评估。
+- `evidence_decision` 逐题记录入模、无检索结果、低于分数门槛或缺少明确标识等结果。报告同时保存生效的 `retrieval.evidence_policy` 和 `retrieval.evidence_min_semantic_score`，可用同一份标注比较策略启用前后的入模覆盖。
+
+可在两份临时配置中将 `[retrieval]` 的 `keyword_match` 分别设为 `strict` 和 `layered`，用同一份[中文关键词基准](../src/ragdb/evaluation_data/chinese_keyword.json)作为 `--dataset` 运行对照。`strict` 使用原有精确规则，`layered` 增加有限的中文补召回。策略会写入报告的 `retrieval.keyword_match`。比较时可查看 `stage_recall.keyword`、`stage_latency_ms.keyword.p95` 和 `no_answer_queries.with_keyword_candidates`。
+
+当前内置基线使用 `ragdb-learning-v1` 和离线嵌入，16 条查询的 `Recall@3` 为 `0.968750`，平均查询耗时 `80.850ms`，P95 为 `113.201ms`。完整逐题报告见[2026-11-25 基线](acceptance/2026-11-25-recall-baseline-offline.json)。
 
 ### Windows 安装版
 
-当前版本 **v0.2.0** 包含模型连接与密钥保存、实时问答、会话管理、导入记录、概览刷新、邮箱认证和账号管理。旧版 v0.1.0 的连接测试后密钥草稿丢失问题已修复。
+当前版本 **v0.3.0** 在 v0.2.0 的模型连接、实时问答、会话管理、导入记录、概览刷新、邮箱认证和账号管理之上，新增回答证据筛选与引用定位、检索诊断日志、运行时嵌入与重排复用、CLI 运行时生命周期收尾、窄窗口与高缩放布局适配，并公开检索质量基线。
 
-从 [GitHub Release v0.2.0](https://github.com/Qorq-byte/RAG_db_test/releases/tag/v0.2.0) 获取[Windows x64安装包](https://github.com/Qorq-byte/RAG_db_test/releases/download/v0.2.0/RAGDB-0.2.0-windows-x64-setup.exe)和[SHA256校验文件](https://github.com/Qorq-byte/RAG_db_test/releases/download/v0.2.0/SHA256SUMS.txt)。关闭旧版 RAGDB 后运行安装程序，沿用原安装目录，无需先卸载；默认用户配置和旧知识库目录保留。v0.2.0 按账号建立独立本机资料目录，旧版未归属账号的资料不会自动迁移。安装后从开始菜单打开 RAGDB，无需另装 Python 或项目虚拟环境。安装目录内的 `RAGDB-CLI.exe` 提供同一套 CLI 命令。文件大小、校验值及验证边界见[v0.2.0 安装包验收](acceptance/2026-10-01-windows-installer-v0.2.0.md)。
+从 [GitHub Release v0.3.0](https://github.com/Qorq-byte/RAG-desktop/releases/tag/v0.3.0) 获取[Windows x64安装包](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.3.0/RAGDB-0.3.0-windows-x64-setup.exe)和[SHA256校验文件](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.3.0/SHA256SUMS.txt)。关闭旧版 RAGDB 后运行安装程序，沿用原安装目录，无需先卸载；默认用户配置和旧知识库目录保留。v0.2.0 起按账号建立独立本机资料目录，旧版未归属账号的资料不会自动迁移。安装后从开始菜单打开 RAGDB，无需另装 Python 或项目虚拟环境。安装目录内的 `RAGDB-CLI.exe` 提供同一套 CLI 命令。文件大小、校验值及验证边界见[v0.3.0 安装包验收](acceptance/2026-11-28-windows-installer-v0.3.0.md)。
 
 程序默认安装到 `%LOCALAPPDATA%/Programs/RAGDB`，配置和资料存放在 `%LOCALAPPDATA%/RAGDB`。卸载保留资料目录。安装版提供公开的注册认证客户端配置；旧配置的认证两项均为空时，运行期间自动补用内置公开配置而不写回文件。初始嵌入配置为 Ollama `embeddinggemma:latest`；需要本机 Ollama 服务及已安装模型，也可在个人菜单 → 模型中选择其他本地模型或云端服务。模型权重、OCR 程序和模型 API 密钥不随安装包分发。恢复库可用 `RAGDB.exe --config D:/restored-library/config.toml` 打开。
 

@@ -29,4 +29,11 @@
 
 ## GitHub 发布核对
 
-发布后补充：标签指向的提交、资产远端状态与 `sha256:` 摘要比对结果。
+[GitHub Release v0.3.0](https://github.com/Qorq-byte/RAG-desktop/releases/tag/v0.3.0) 已公开发布并设为 **Latest**，非草稿、非预发布；标签指向构建提交 `4213e095d032b32d0a16e24a3c8584120ac30e77`。安装程序与校验文件的远端状态均为 `uploaded`，GitHub 返回的大小与 `sha256:` 摘要逐项等于上表本地结果：
+
+| 资产 | 远端大小 | 远端 `sha256:` |
+| --- | ---: | --- |
+| `RAGDB-0.3.0-windows-x64-setup.exe` | 409718419 | `c150a26521f67c890f6e3ea0697bf0c00877082a54a9358787b18a98669888d0` |
+| `SHA256SUMS.txt` | 101 | `50448e23a43f7dbe622596a7136abd59c79cb8e8cceef92c46c64c2e9028a51a` |
+
+v0.2.0、v0.1.1 和 v0.1.0 的发布记录与资产均保留。

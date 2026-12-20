@@ -10,7 +10,7 @@ from PySide6.QtGui import QPalette, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from ragdb.desktop.sidebar_fan import ASSETS, FanCarousel, fan_pose
+from ragdb.desktop.sidebar_fan import FanCarousel, fan_pose
 from ragdb.desktop.theme import ThemeManager, ThemeMode
 from ragdb.desktop.window import MainWindow
 

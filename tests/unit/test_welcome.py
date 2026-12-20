@@ -215,8 +215,11 @@ def test_wheel_morph_sweep_reverse_bounds_and_final_button(page):
     wait_until(lambda: page.scene.settled)
     assert page.scene.values[:2] == [1, 0]
     assert not page.enter_button.isVisible()
-    visible = lambda: {i for i, c in enumerate(page.scene.cards)
-                       if page.scene.sceneRect().intersects(c.sceneBoundingRect())}
+
+    def visible():
+        return {i for i, card in enumerate(page.scene.cards)
+                if page.scene.sceneRect().intersects(card.sceneBoundingRect())}
+
     arc_cards = visible()
     positions = [c.pos() for c in page.scene.cards]
     wheel(page, -1200)

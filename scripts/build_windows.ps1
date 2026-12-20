@@ -20,10 +20,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Frozen package integration check failed' }
 & $InnoCompiler packaging/installer.iss
 if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
 $ErrorActionPreference = 'Stop'
-$version = (Get-Item -LiteralPath ./dist/RAGDB/RAGDB.exe).VersionInfo.ProductVersion
+$version = (Get-Item -LiteralPath ./dist/RAGDB/RAGDB.exe).VersionInfo.ProductVersion.Trim()
 $filename = "RAGDB-$version-windows-x64-setup.exe"
 $installer = Get-Item -LiteralPath (Join-Path ./dist $filename)
-if (-not $version -or $installer.VersionInfo.ProductVersion -ne $version) {
+# Inno Setup pads its textual version resource with trailing spaces.
+if (-not $version -or $installer.VersionInfo.ProductVersion.Trim() -ne $version) {
     throw 'Installer and desktop versions do not match'
 }
 Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256 |

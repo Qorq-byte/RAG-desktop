@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from ragdb.auth import AuthError, AuthService, AuthSession, PendingRegistration
+from ragdb.auth import AuthError, AuthService, PendingRegistration
 from ragdb.config import AuthSettings
 from ragdb.desktop.workers import BackgroundTask
 
@@ -25,9 +25,17 @@ class DotMap(QWidget):
         self.timer = QTimer(self)
         self.timer.setInterval(60)
         self.timer.timeout.connect(self._advance)
-        if not reduce_motion:
-            self.timer.start()
+        self.reduce_motion = reduce_motion
         self.setMinimumHeight(225)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not self.reduce_motion:
+            self.timer.start()
+
+    def hideEvent(self, event):
+        self.timer.stop()
+        super().hideEvent(event)
 
     def _advance(self):
         self.phase = (self.phase + 1) % 180
@@ -122,6 +130,7 @@ class AuthPage(QWidget):
         form_panel.setMinimumWidth(320)
         columns.addWidget(form_panel, 1)
         form = QVBoxLayout(form_panel)
+        self._form = form
         form.setContentsMargins(42, 38, 42, 30)
         form.setSpacing(12)
         tabs = QHBoxLayout()
@@ -138,11 +147,10 @@ class AuthPage(QWidget):
         self.title.setObjectName("authTitle")
         form.addWidget(self.title)
         self.description = QLabel("登录后继续使用你的知识库")
+        self.description.setTextFormat(Qt.TextFormat.PlainText)
         self.description.setObjectName("authDescription")
         self.description.setWordWrap(True)
         form.addWidget(self.description)
-        form.addSpacing(12)
-
         self.stack = QStackedWidget()
         form.addWidget(self.stack)
         self.login_email = self._field("邮箱地址", "you@example.com")
@@ -194,6 +202,7 @@ class AuthPage(QWidget):
 
         form.addStretch(1)
         self.status = QLabel("")
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setObjectName("authStatus")
         self.status.setWordWrap(True)
         self.status.setMinimumHeight(36)
@@ -283,14 +292,30 @@ class AuthPage(QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.card.setFixedWidth(min(1060, max(320, self.width() - 72)))
-        self.story.setVisible(self.width() >= 850)
+        compact = self.height() < 660
+        edge = 10 if compact else 36
+        self.layout().setContentsMargins(edge, edge, edge, edge)
+        self.card.setMinimumHeight(0 if compact else 570)
+        self.card.setFixedWidth(min(1060, self.width() - edge * 2))
+        self.story.setVisible(self.width() >= 850 and self.height() >= 560)
+        margins = (26, 9, 26, 9) if compact else (42, 38, 42, 30)
+        self._form.setContentsMargins(*margins)
+        self._form.setSpacing(4 if compact else 12)
+        self.status.setMinimumHeight(24 if compact else 36)
+        for step in self._steps:
+            step.layout().setSpacing(4 if compact else 10)
 
     def _switch(self, mode, *, force=False):
         if self._task is not None and not force:
             return
         self._mode = mode
         self.pending = None
+        self.code.clear()
+        self.confirm_password.clear()
+        for field, button in ((self.login_password, self.login_eye), (self.new_password, self.new_eye)):
+            field.clear()
+            field.setEchoMode(QLineEdit.EchoMode.Password)
+            button.setText("显示密码")
         self._show_step(0 if mode == "login" else 1)
         self.status.clear()
         for button, active in ((self.login_tab, mode == "login"),
@@ -310,6 +335,8 @@ class AuthPage(QWidget):
         self.description.setText(description)
 
     def _recover(self):
+        if self.busy:
+            return
         self.register_email.setText(self.login_email.text())
         self._switch("register")
         self.status.setText("输入邮箱验证码后可以重新设置密码。")
@@ -318,9 +345,9 @@ class AuthPage(QWidget):
         if self._task is not None:
             return
         self.status.setText("正在联系认证服务…")
-        for button in (self.login_button, self.restore_button, self.send_button,
-                       self.verify_button, self.resend_button, self.save_password_button):
-            button.setEnabled(False)
+        self.stack.setEnabled(False)
+        self.login_tab.setEnabled(False)
+        self.register_tab.setEnabled(False)
 
         def request():
             try:
@@ -349,6 +376,8 @@ class AuthPage(QWidget):
         QThreadPool.globalInstance().start(self._task)
 
     def _send(self):
+        if self.busy:
+            return
         self._email = self.register_email.text().strip()
         self._run("send", email=self._email)
 
@@ -385,14 +414,13 @@ class AuthPage(QWidget):
             self.status.setText("邮箱验证成功，请设置密码。")
             self.new_password.setFocus()
         elif mode == "password":
-            self.pending = None
-            self.new_password.clear()
-            self.confirm_password.clear()
             self.login_email.setText(self._email)
             self._switch("login", force=True)
             self.status.setText("账号已准备好，请输入刚设置的密码登录。")
             self.login_password.setFocus()
         else:
+            self.login_password.clear()
+            self.status.setText("登录成功，正在打开工作台…")
             self.authenticated.emit(result)
 
     @Slot(object, str)
@@ -402,9 +430,9 @@ class AuthPage(QWidget):
     @Slot(object)
     def _finished(self, _mode):
         self._task = None
-        for button in (self.login_button, self.restore_button, self.send_button,
-                       self.verify_button, self.resend_button, self.save_password_button):
-            button.setEnabled(True)
+        self.stack.setEnabled(True)
+        self.login_tab.setEnabled(True)
+        self.register_tab.setEnabled(True)
 
     def show_error(self, message):
         self.status.setText(message)

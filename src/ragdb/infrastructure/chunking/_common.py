@@ -1,11 +1,13 @@
 """Shared chunk construction and boundary helpers."""
 
+from bisect import bisect_right
 import hashlib
 import json
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from itertools import accumulate, groupby
 from uuid import UUID
 
 from ragdb.domain.models import Chunk, Document, SourcePosition
@@ -68,6 +70,44 @@ def _preferred_cut(text: str, limit: int) -> int:
     return cut + 1 if cut >= limit // 2 else limit
 
 
+def _pieces(
+    fragments: Sequence[Fragment], limit: int, overlap: int,
+) -> Iterator[tuple[str, SourcePosition, dict]]:
+    for _, group in groupby(fragments, key=lambda fragment: fragment.boundary_key):
+        section = [fragment for fragment in group if fragment.text.strip()]
+        if not section:
+            continue
+        first = section[0]
+        parts = [fragment.text.strip() for fragment in section]
+        text = "\n\n".join(parts)
+        position = first.position
+        line = position.line_start
+        previous_start = 0
+        paragraph_offsets = []
+        if first.metadata.get("block_type") == "paragraph" and all("paragraph_index" in f.metadata for f in section):
+            # Each join adds two newlines. Record offsets once, even for overlapping windows.
+            paragraph_offsets = list(accumulate((len(part) + 2 for part in parts), initial=0))
+        prefer_lines = "language" in first.metadata or first.metadata.get("block_type") == "table"
+        for start, piece in _windows(text, limit, overlap, prefer_lines=prefer_lines):
+            metadata = first.metadata
+            if line is not None:
+                # Count only the distance advanced, including overlapping chunks.
+                line += text.count("\n", previous_start, start)
+                previous_start = start
+                position = first.position.model_copy(update={
+                    "line_start": line, "line_end": line + piece.count("\n"),
+                })
+            if paragraph_offsets:
+                left = section[bisect_right(paragraph_offsets, start) - 1]
+                right = section[bisect_right(paragraph_offsets, start + len(piece) - 1) - 1]
+                begin = left.metadata["paragraph_index"]
+                end = right.metadata["paragraph_index"]
+                label = str(begin) if begin == end else f"{begin}–{end}"
+                position = left.position.model_copy(update={"anchor": f"第 {label} 段"})
+                metadata = {**left.metadata, "paragraph_end": end}
+            yield piece, position, metadata
+
+
 def build_chunks(
     *,
     document: Document,
@@ -79,22 +119,7 @@ def build_chunks(
     overlap_characters: int,
     chunker_name: str,
 ) -> tuple[Chunk, ...]:
-    drafts: list[tuple[str, SourcePosition, dict]] = []
-    grouped: list[tuple[str, SourcePosition, dict, tuple]] = []
-    for fragment in fragments:
-        text = fragment.text.strip()
-        if not text:
-            continue
-        if grouped and grouped[-1][3] == fragment.boundary_key:
-            previous_text, position, metadata, key = grouped[-1]
-            grouped[-1] = (previous_text + "\n\n" + text, position, metadata, key)
-        else:
-            grouped.append((text, fragment.position, fragment.metadata.copy(), fragment.boundary_key))
-
-    for text, position, metadata, _ in grouped:
-        for piece in _split_with_overlap(text, max_characters, overlap_characters):
-            drafts.append((piece, position, metadata.copy()))
-
+    drafts = _pieces(fragments, max_characters, overlap_characters)
     chunks: list[Chunk] = []
     for ordinal, (text, position, metadata) in enumerate(drafts):
         chunk_metadata = {
@@ -132,28 +157,33 @@ def build_chunks(
 
 
 def _split_with_overlap(text: str, limit: int, overlap: int) -> list[str]:
-    if len(text) <= limit:
-        return [text]
-    pieces: list[str] = []
+    return [piece for _, piece in _windows(text, limit, overlap)]
+
+
+def _windows(text: str, limit: int, overlap: int, *, prefer_lines: bool = False) -> Iterator[tuple[int, str]]:
+    """Yield offsets and excerpts without repeatedly copying the unsplit suffix."""
     start = 0
     while start < len(text):
-        remaining = text[start:]
-        if len(remaining) <= limit:
-            tail = remaining.strip()
+        window = text[start : start + limit]
+        if start + limit >= len(text):
+            tail = window.strip()
             if tail:
-                pieces.append(tail)
+                yield start, tail
             break
-        cut = _preferred_cut(remaining, limit)
-        piece = remaining[:cut].strip()
+        cut = window.rfind("\n") + 1 if prefer_lines else 0
+        cut = cut or _preferred_cut(window, limit)
+        piece = window[:cut].strip()
         if piece:
-            pieces.append(piece)
-        next_start = start + cut - overlap
-        if next_start <= start:
-            next_start = start + cut
-        start = next_start
+            yield start, piece
+        advance = cut - overlap if cut > overlap else cut
+        if prefer_lines and advance < cut and window[advance - 1] != "\n":
+            # Begin on a complete line when overlapping a previous code block or row.
+            newline = window.find("\n", advance, cut)
+            if newline != -1:
+                advance = newline + 1
+        start += advance
         while start < len(text) and text[start].isspace():
             start += 1
-    return pieces
 
 
 def stable_chunk_id(

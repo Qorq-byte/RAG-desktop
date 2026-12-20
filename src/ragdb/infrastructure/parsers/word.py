@@ -8,15 +8,15 @@ from docx.table import Table
 from ragdb.domain.enums import SourceType
 from ragdb.domain.errors import DocumentParseError
 from ragdb.domain.models import Document, DocumentUnit, Source, SourcePosition
-from ragdb.infrastructure.parsers._common import source_path
+from ragdb.infrastructure.parsers._common import push_heading, source_path
 
 
-_HEADING_STYLE = re.compile(r"Heading\s+(\d+)", re.IGNORECASE)
+_HEADING_STYLE = re.compile(r"(?:Heading|标题)\s*(\d+)", re.IGNORECASE)
 
 
 class WordParser:
     name = "word"
-    version = "1.0"
+    version = "1.1"
 
     def supports(self, source: Source) -> bool:
         return source.source_type is SourceType.WORD
@@ -29,7 +29,8 @@ class WordParser:
             raise DocumentParseError(source.uri, str(exc)) from exc
 
         units: list[DocumentUnit] = []
-        headings: list[str] = []
+        headings: list[tuple[int, str]] = []
+        section_path: tuple[str, ...] = ()
         paragraph_index = 0
         table_index = 0
         for block in document.iter_inner_content():
@@ -41,7 +42,7 @@ class WordParser:
                     units.append(
                         DocumentUnit(
                             text=text,
-                            position=SourcePosition(heading_path=tuple(headings)),
+                            position=SourcePosition(heading_path=section_path, anchor=f"表 {table_index}"),
                             metadata={"block_type": "table", "table_index": table_index},
                         )
                     )
@@ -55,12 +56,11 @@ class WordParser:
             heading_match = _HEADING_STYLE.fullmatch(style)
             if heading_match:
                 level = int(heading_match.group(1))
-                headings[:] = headings[: level - 1]
-                headings.append(text)
+                section_path = push_heading(headings, level, text)
             units.append(
                 DocumentUnit(
                     text=text,
-                    position=SourcePosition(heading_path=tuple(headings)),
+                    position=SourcePosition(heading_path=section_path),
                     metadata={
                         "block_type": "paragraph",
                         "paragraph_index": paragraph_index,

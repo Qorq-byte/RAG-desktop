@@ -3,7 +3,7 @@
 from ragdb.domain.enums import SourceType
 from ragdb.domain.errors import DocumentParseError
 from ragdb.domain.models import Document, DocumentUnit, Source, SourcePosition
-from ragdb.infrastructure.parsers._common import source_path
+from ragdb.infrastructure.parsers._common import source_path, trimmed_lines
 from ragdb.infrastructure.parsers.text import read_text
 
 
@@ -19,7 +19,7 @@ LANGUAGES = {
 
 class CodeParser:
     name = "code"
-    version = "1.0"
+    version = "1.1"
 
     def supports(self, source: Source) -> bool:
         return source.source_type is SourceType.CODE
@@ -27,18 +27,17 @@ class CodeParser:
     def parse(self, source: Source) -> Document:
         path = source_path(source)
         text, encoding = read_text(path, source.uri)
-        text = text.rstrip()
+        text, start, end = trimmed_lines(text)
         if not text:
             raise DocumentParseError(source.uri, "文件不包含可解析代码")
         language = LANGUAGES.get(path.suffix.lower(), "plain_text")
-        line_count = max(1, len(text.splitlines()))
         return Document(
             source_id=source.id,
             title=source.title,
             units=(
                 DocumentUnit(
                     text=text,
-                    position=SourcePosition(line_start=1, line_end=line_count),
+                    position=SourcePosition(line_start=start, line_end=end),
                     metadata={"language": language, "encoding": encoding},
                 ),
             ),

@@ -29,4 +29,7 @@ class BackgroundTask(QRunnable):
         else:
             self.signals.succeeded.emit(self.context_token, result)
         finally:
+            # QRunnable instances are single-use. Drop captured page, request
+            # and progress callbacks before the GUI retires this worker.
+            self.function = None
             self.signals.finished.emit(self.context_token)

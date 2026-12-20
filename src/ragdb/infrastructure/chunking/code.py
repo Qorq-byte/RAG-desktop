@@ -10,7 +10,7 @@ from ragdb.infrastructure.chunking.text import _validate_sizes
 
 
 _GENERIC_SYMBOL = re.compile(
-    r"^\s*(?:export\s+)?(?:async\s+)?(?:class|def|function|func|fn|interface|struct)\s+([\w$]+)",
+    r"^[ \t]*(?:export\s+)?(?:async\s+)?(?:class|def|function|func|fn|interface|struct)\s+([\w$]+)",
     re.MULTILINE,
 )
 
@@ -75,21 +75,22 @@ def _python_fragments(
     cursor = 1
     base_line = position.line_start or 1
     for node in definitions:
-        if node.lineno > cursor:
-            preamble = "\n".join(lines[cursor - 1 : node.lineno - 1]).strip()
-            if preamble:
+        start_line = node.decorator_list[0].lineno if node.decorator_list else node.lineno
+        if start_line > cursor:
+            preamble = "\n".join(lines[cursor - 1 : start_line - 1])
+            if preamble.strip():
                 fragments.append(
-                    _code_fragment(preamble, base_line + cursor - 1, base_line + node.lineno - 2, position, metadata, (unit_index, "preamble", cursor), None)
+                    _code_fragment(preamble, base_line + cursor - 1, base_line + start_line - 2, position, metadata, (unit_index, "preamble", cursor), None)
                 )
         end_line = node.end_lineno or node.lineno
-        body = "\n".join(lines[node.lineno - 1 : end_line]).strip()
+        body = "\n".join(lines[start_line - 1 : end_line])
         fragments.append(
-            _code_fragment(body, base_line + node.lineno - 1, base_line + end_line - 1, position, metadata, (unit_index, node.name, node.lineno), node.name)
+            _code_fragment(body, base_line + start_line - 1, base_line + end_line - 1, position, metadata, (unit_index, node.name, start_line), node.name)
         )
         cursor = end_line + 1
     if cursor <= len(lines):
-        tail = "\n".join(lines[cursor - 1 :]).strip()
-        if tail:
+        tail = "\n".join(lines[cursor - 1 :])
+        if tail.strip():
             fragments.append(
                 _code_fragment(tail, base_line + cursor - 1, base_line + len(lines) - 1, position, metadata, (unit_index, "tail", cursor), None)
             )
@@ -109,15 +110,15 @@ def _generic_fragments(
     starts = [match.start() for match in matches] + [len(text)]
     if starts[0] > 0 and text[: starts[0]].strip():
         fragments.append(_whole_code_fragment(text[: starts[0]], position, metadata, unit_index))
-    base_line = position.line_start or 1
+    start_line = (position.line_start or 1) + text.count("\n", 0, starts[0])
     for index, match in enumerate(matches):
         body = text[starts[index] : starts[index + 1]].strip()
-        start_line = base_line + text.count("\n", 0, starts[index])
         end_line = start_line + max(0, body.count("\n"))
         symbol = match.group(1)
         fragments.append(
             _code_fragment(body, start_line, end_line, position, metadata, (unit_index, symbol, start_line), symbol)
         )
+        start_line += text.count("\n", starts[index], starts[index + 1])
     return fragments
 
 
@@ -134,6 +135,7 @@ def _code_fragment(
     boundary_key: tuple,
     symbol: str | None,
 ) -> Fragment:
+    line_start += text.count("\n", 0, len(text) - len(text.lstrip()))
     return Fragment(
         text=text,
         position=SourcePosition(

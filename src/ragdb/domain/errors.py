@@ -1,5 +1,6 @@
 """Domain-specific exceptions."""
 
+from urllib.parse import urlsplit
 from uuid import UUID
 
 
@@ -19,9 +20,13 @@ class StorageError(RagdbError):
     """Persistent storage could not complete an operation."""
 
 
+class EmbeddingConnectionError(RagdbError, RuntimeError):
+    """Safe, actionable model diagnostics for UI, ingestion records and CLI."""
+
+
 class IndexConfigurationChangedError(ConflictError):
     def __init__(self, collection_id: UUID) -> None:
-        super().__init__(f"集合索引使用的嵌入配置已变化：{collection_id}；请先运行 ragdb reindex --collection NAME")
+        super().__init__(f"集合索引使用的嵌入配置已变化：{collection_id}；请在模型设置中重建嵌入索引。")
 
 
 class ParserError(RagdbError):
@@ -46,8 +51,16 @@ class WebCrawlError(RagdbError):
     """A web resource cannot safely be crawled or converted to text."""
 
     def __init__(self, url: str, reason: str) -> None:
-        super().__init__(f"网页抓取失败：{url}；{reason}")
-        self.url = url
+        # Even malformed addresses can contain passwords, signed paths or tokens.
+        # Keep only a validated host in the displayable diagnostic.
+        try:
+            parsed = urlsplit(url)
+            host = parsed.hostname if parsed.scheme in {"http", "https"} and "@" not in parsed.netloc else None
+        except ValueError:
+            host = None
+        self.url = host if host and all(c.isalnum() or c in "-.:" for c in host) else ""
+        location = f"（{self.url}）" if self.url else ""
+        super().__init__(f"网页抓取失败{location}：{reason}")
         self.reason = reason
 
 

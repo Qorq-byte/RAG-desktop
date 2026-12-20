@@ -1,6 +1,6 @@
 """Main desktop workbench window."""
 
-from PySide6.QtCore import QPoint, QThreadPool, QTimer, Qt, Signal
+from PySide6.QtCore import QObject, QPoint, QTimer, Qt, Signal, Slot
 from PySide6.QtGui import QKeyEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -31,11 +31,11 @@ from ragdb.desktop.profile import ProfileDialog, ProfileStore, add_profile_menu_
 PAGES = ("概览", "集合与资料", "检索", "问答", "学习产物", "任务与诊断", "模型设置")
 
 
-class CollectionContext(QWidget):
+class CollectionContext(QObject):
     changed = Signal(object, str, int)
 
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
         self.collection_id = None
         self.collection_name = ""
         self.generation = 0
@@ -50,6 +50,7 @@ class CollectionContext(QWidget):
 
 
 class MainWindow(QMainWindow):
+    closed = Signal()
     logout_requested = Signal()
     account_deletion_requested = Signal(str)
 
@@ -57,6 +58,8 @@ class MainWindow(QMainWindow):
                  session=None) -> None:
         super().__init__()
         self.runtime = runtime
+        self._runtime_closed = False
+        self.account_busy = False
         self.session = session
         self.account_email = session.email if session is not None else ""
         account_dir = getattr(getattr(runtime, "settings", None), "storage", None)
@@ -65,7 +68,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("ragdb 学习工作台")
         self.setMinimumSize(720, 520)
         self.resize(1280, 800)
-        self.collection_context = CollectionContext()
+        self.collection_context = CollectionContext(self)
         self.navigation = SidebarWidget(
             self.theme_manager.reduce_motion,
             expanded_width=self.theme_manager.sidebar_width(),
@@ -75,8 +78,8 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.pages.setMinimumWidth(0)
         self.detail_panel = DetailPanel()
-        self.detail_panel.setMinimumWidth(0)
-        self._detail_page = None
+        self._page_details = {}
+        self._detail_dialog = None
         self._detail_panel_preference = self.theme_manager.detail_panel_visible()
         self._narrow_layout = False
         self.details = self.detail_panel.content
@@ -90,6 +93,7 @@ class MainWindow(QMainWindow):
             if runtime is not None and index == 0:
                 page = OverviewPage(runtime)
                 self.overview_page = page
+                page.action_requested.connect(self._overview_action)
                 self.collection_context.changed.connect(page.show_collection)
                 self.pages.addWidget(page)
                 continue
@@ -97,6 +101,8 @@ class MainWindow(QMainWindow):
                 page = CollectionsPage(runtime)
                 self.collections_page = page
                 page.collection_selected.connect(self.collection_context.select)
+                page.busy_changed.connect(self._refresh_task_status)
+                page.records_changed.connect(self.overview_page.refresh)
                 self.pages.addWidget(page)
                 continue
             if runtime is not None and index in (2, 3, 4):
@@ -111,13 +117,17 @@ class MainWindow(QMainWindow):
                     page.count_changed.connect(self.refresh_navigation_counts)
                 self.collection_context.changed.connect(page.set_collection)
                 page.details_requested.connect(lambda text, owner=page: self._show_page_details(owner, text))
-                if index == 2:
+                if index in (2, 4):
+                    page.busy_changed.connect(self._refresh_task_status)
                     page.details_cleared.connect(lambda owner=page: self._clear_page_details(owner))
+                    items = page.results if index == 2 else page.items
+                    items.itemActivated.connect(self._open_hidden_details)
                 self.pages.addWidget(page)
                 continue
             if runtime is not None and index == 5:
                 page = OperationsPage(runtime)
                 self.operations_page = page
+                page.busy_changed.connect(self._refresh_task_status)
                 self.collection_context.changed.connect(page.set_collection)
                 self.collections_page.records_changed.connect(page.refresh)
                 self.pages.addWidget(page)
@@ -125,6 +135,7 @@ class MainWindow(QMainWindow):
             if runtime is not None and index == 6:
                 page = ModelSettingsPage(runtime)
                 self.model_settings_page = page
+                page.busy_changed.connect(self._refresh_task_status)
                 self.pages.addWidget(page)
                 continue
             page = QWidget()
@@ -135,6 +146,7 @@ class MainWindow(QMainWindow):
             layout.addStretch()
             self.pages.addWidget(page)
         splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
         splitter.addWidget(self.pages)
         splitter.addWidget(self.detail_panel)
         splitter.setStretchFactor(1, 0)
@@ -200,7 +212,9 @@ class MainWindow(QMainWindow):
         self.profile_menu.aboutToShow.connect(self._refresh_profile_menu)
         self.profile_menu.aboutToShow.connect(lambda: self.navigation.profile_button.set_menu_open(True))
         self.profile_menu.aboutToHide.connect(lambda: self.navigation.profile_button.set_menu_open(False))
-        self.theme_manager.changed.connect(lambda *_: self._refresh_profile_menu())
+        # This manager outlives the account window. A QObject slot disconnects
+        # automatically when a previous account's widget tree is destroyed.
+        self.theme_manager.changed.connect(self._refresh_profile_menu)
         self.navigation.profile_requested.connect(self._show_profile_menu)
         self._refresh_profile_button()
         self._refresh_profile_menu()
@@ -210,6 +224,7 @@ class MainWindow(QMainWindow):
             self.profile_store.load(), self.account_email, self.profile_store.avatar()
         )
 
+    @Slot()
     def _refresh_profile_menu(self) -> None:
         dark = self.theme_manager.resolved_mode().value == "dark"
         for row in (self.profile_row, self.model_row, self.settings_row, self.signout_row):
@@ -250,29 +265,81 @@ class MainWindow(QMainWindow):
         dialog.exec()
 
     def select_page(self, index: int) -> None:
+        if self._detail_dialog is not None:
+            self._detail_dialog.reject()
         self.pages.setCurrentIndex(index)
-        page = self.pages.currentWidget()
-        if isinstance(page, SearchPage) and self._detail_page is not page:
-            self._clear_page_details(self._detail_page)
-            page.show_details(page.results.currentItem(), None)
+        self._render_details(self.detail_panel)
         self.top_bar.set_page(PAGES[index])
         self._apply_detail_visibility(index in (2, 3, 4))
         self.refresh_navigation_counts()
 
     def _show_page_details(self, page, text: str) -> None:
-        self._detail_page = page
-        self.detail_panel.show_text(text)
+        if not text:
+            self._clear_page_details(page)
+            return
+        self._page_details[page] = text
+        if self.pages.currentWidget() is page:
+            self._render_details(self.detail_panel)
+            if isinstance(page, ChatPage):
+                self._open_hidden_details()
+            elif self._detail_dialog is not None and self._detail_dialog.isVisible():
+                self._render_details(self._dialog_panel)
 
     def _clear_page_details(self, page) -> None:
-        if page is not None and self._detail_page is page:
-            self._detail_page = None
-            self.details.clear()
+        self._page_details.pop(page, None)
+        if self.pages.currentWidget() is page:
+            self._render_details(self.detail_panel)
+            if self._detail_dialog is not None:
+                self._detail_dialog.reject()
+
+    def _render_details(self, panel: DetailPanel) -> None:
+        page = self.pages.currentWidget()
+        title, hint = {
+            2: ("检索原文", "选择检索结果后查看原文和匹配信息。"),
+            3: ("回答引用", "点击回答下方的引用查看来源。"),
+            4: ("产物引用", "选择学习产物后查看引用来源。"),
+        }.get(self.pages.currentIndex(), ("详情", ""))
+        query = page.query.text().strip() if isinstance(page, SearchPage) else ""
+        panel.content.setPlaceholderText(hint)
+        panel.show_text(self._page_details.get(page, ""), title, query)
+
+    def _open_hidden_details(self) -> None:
+        if not self.detail_panel.isHidden() or self.account_busy:
+            return
+        if self._detail_dialog is None:
+            self._detail_dialog = QDialog(self)
+            self._dialog_panel = DetailPanel()
+            self._dialog_panel.closed.connect(self._detail_dialog.reject)
+            layout = QVBoxLayout(self._detail_dialog)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.addWidget(self._dialog_panel)
+        self._render_details(self._dialog_panel)
+        self._dialog_panel.show()
+        self._detail_dialog.setWindowTitle(self._dialog_panel.title.text())
+        self._detail_dialog.resize(min(self.width() - 48, 640), min(self.height() - 64, 600))
+        self._detail_dialog.open()
+
+    def _overview_action(self, action: str) -> None:
+        page = {"ask": 3, "search": 2, "settings": 6}.get(action, 1)
+        self.navigation.select_page(page)
+        if page == 1:
+            library = self.collections_page
+            if library._import_in_flight or not library.isEnabled():
+                return
+            if action == "create":
+                library.create_collection()
+            elif action == "import":
+                library.import_file()
+        elif page == 2:
+            self.pages.widget(2).query.setFocus()
+        elif page == 3:
+            self.chat_page.question.setFocus()
 
     def refresh_navigation_counts(self) -> None:
         if self.runtime is None:
             return
         try:
-            total = len(self.runtime.collections.list_all())
+            total = self.runtime.collections.count()
             self.navigation.collection_count.setText(str(total))
             self.navigation.collection_count.setToolTip(f"知识集合总数：{total}")
         except Exception:
@@ -284,7 +351,7 @@ class MainWindow(QMainWindow):
             return
         try:
             self.navigation.buttons[4].set_count(
-                len(self.runtime.artifacts.list_for_collection(collection_id))
+                self.runtime.artifacts.count_for_collection(collection_id)
             )
         except Exception:
             self.navigation.buttons[4].set_count(None)
@@ -301,7 +368,27 @@ class MainWindow(QMainWindow):
     def _chat_busy_changed(self, busy):
         self.collection_context.locked = busy
         self.collections_page.setEnabled(not busy)
-        self.top_bar.task_status.setText("正在回答问题" if busy else "后台空闲")
+        self._refresh_task_status()
+
+    def _refresh_task_status(self) -> None:
+        messages = []
+        if self.collection_context.locked:
+            messages.append("正在回答问题")
+        for index, message in (
+            (1, "正在导入资料"), (2, "正在检索"), (4, "正在生成产物"), (5, "正在诊断"),
+        ):
+            page = self.pages.widget(index)
+            if getattr(page, "_tasks", None) or getattr(page, "_import_in_flight", False):
+                messages.append(message)
+        label = self.top_bar.task_status
+        settings = getattr(self, "model_settings_page", None)
+        if settings is not None and settings.busy:
+            messages.append({
+                "test": "正在测试连接", "rebuild": "正在重建索引", "models": "正在获取模型",
+                "clear": "正在清除密钥", "reload": "正在加载配置",
+            }.get(settings._action, "正在保存配置"))
+        label.setText(messages[0] if messages else "后台空闲")
+        label.setToolTip("、".join(messages))
 
     def choose_chat_collection(self):
         if self.chat_page.busy or self.collection_context.locked:
@@ -343,6 +430,9 @@ class MainWindow(QMainWindow):
         self.chat_page.question.setFocus()
 
     def toggle_detail_preference(self) -> None:
+        if self._narrow_layout:
+            self._open_hidden_details()
+            return
         self.set_detail_preference(not self._detail_panel_preference)
 
     def close_detail_preference(self) -> None:
@@ -354,6 +444,12 @@ class MainWindow(QMainWindow):
         self._apply_detail_visibility(self.pages.currentIndex() in (2, 3, 4))
 
     def _apply_detail_visibility(self, page_supports_details: bool) -> None:
+        self.top_bar.detail_button.setVisible(page_supports_details)
+        action = "打开详情" if self._narrow_layout else "显示或隐藏详情面板"
+        self.top_bar.detail_button.setToolTip(action)
+        self.top_bar.detail_button.setAccessibleName(action)
+        if not self._narrow_layout and self._detail_dialog is not None:
+            self._detail_dialog.reject()
         self.detail_panel.setVisible(
             page_supports_details
             and self._detail_panel_preference
@@ -363,8 +459,8 @@ class MainWindow(QMainWindow):
     def _apply_responsive_layout(self) -> None:
         narrow = self.width() < 1100
         compact = self.width() < 900
-        changed = narrow != self._narrow_layout
         self._narrow_layout = narrow
+        self.navigation.compact_navigation = narrow
         if narrow:
             self.navigation.set_collapsed(True, animated=False)
         else:
@@ -373,8 +469,6 @@ class MainWindow(QMainWindow):
             setter = getattr(page, "set_compact", None)
             if setter is not None:
                 setter(compact)
-        if not changed and self.width() >= 900:
-            return
         self._apply_detail_visibility(self.pages.currentIndex() in (2, 3, 4))
 
     def _create_shortcuts(self) -> tuple[QShortcut, ...]:
@@ -398,7 +492,7 @@ class MainWindow(QMainWindow):
             self.navigation.select_page(index)
 
     def _toggle_sidebar_from_shortcut(self) -> None:
-        if self._can_use_window_shortcut() and not self._narrow_layout:
+        if self._can_use_window_shortcut():
             self.navigation.toggle_collapsed()
 
     def handle_escape(self) -> bool:
@@ -421,26 +515,61 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         self._apply_responsive_layout()
 
-    def closeEvent(self, event) -> None:
-        chat_page = getattr(self, "chat_page", None)
-        if chat_page is not None and chat_page.busy:
-            chat_page.cancel()
-            self.statusBar().showMessage("已请求停止问答，请等待操作结束后关闭窗口。")
-            event.ignore()
+    def has_pending_work(self) -> bool:
+        """Include superseded requests, whose widgets no longer look busy."""
+        for index in range(self.pages.count()):
+            page = self.pages.widget(index)
+            if (getattr(page, "busy", False) or getattr(page, "_tasks", None)
+                    or getattr(page, "_import_in_flight", False)):
+                return True
+        operations = getattr(self, "operations_page", None)
+        if operations and (operations.index_maintenance.busy or operations.backup.busy):
+            return True
+        return any(getattr(dialog, "_task", None) is not None for dialog in self.findChildren(QDialog))
+
+    def cancel_pending_work(self) -> None:
+        chat = getattr(self, "chat_page", None)
+        if chat and chat.busy:
+            chat.cancel()
+        collections = getattr(self, "collections_page", None)
+        if collections and collections._import_in_flight:
+            collections.cancel_import()
+        settings = getattr(self, "model_settings_page", None)
+        if settings and settings.busy and settings._action == "rebuild":
+            settings.cancel_rebuild()
+
+    def set_workspace_locked(self, locked: bool, message: str) -> None:
+        if locked:
+            self.profile_menu.hide()
+            for dialog in self.findChildren(QDialog):
+                if dialog.isVisible():
+                    dialog.reject()
+                    dialog.hide()
+            self.navigation_count_timer.stop()
+        else:
+            self.navigation_count_timer.start()
+        self.setEnabled(not locked)
+        self.centralWidget().setVisible(not locked)
+        self.logout_button.setVisible(not locked)
+        self.statusBar().showMessage(message)
+
+    def release_runtime(self) -> None:
+        if self._runtime_closed:
             return
-        operations_page = getattr(self, "operations_page", None)
-        if operations_page is not None and (operations_page.index_maintenance.busy or operations_page.backup.busy):
-            self.statusBar().showMessage("索引维护尚未结束，请等待完成后关闭窗口。")
-            event.ignore()
-            return
-        settings_page = getattr(self, "model_settings_page", None)
-        if settings_page is not None and settings_page.busy:
-            if settings_page._action == "rebuild":
-                settings_page.cancel_rebuild()
-            self.statusBar().showMessage("模型操作尚未结束，请等待完成后关闭窗口。")
-            event.ignore()
-            return
-        QThreadPool.globalInstance().waitForDone(5000)
-        if self.runtime is not None and hasattr(self.runtime, "close"):
+        self._runtime_closed = True
+        if hasattr(self.runtime, "close"):
             self.runtime.close()
+
+    def closeEvent(self, event) -> None:
+        if self.account_busy:
+            self.statusBar().showMessage("正在处理账号请求，请等待完成。")
+            event.ignore()
+            return
+        if self.has_pending_work():
+            self.cancel_pending_work()
+            self.statusBar().showMessage("后台任务尚未结束，请等待完成后关闭窗口。")
+            event.ignore()
+            return
+        self.release_runtime()
+        self.closed.emit()
         event.accept()

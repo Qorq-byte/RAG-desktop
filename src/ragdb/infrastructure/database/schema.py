@@ -1,15 +1,12 @@
 """SQLite schema initialization and version checks."""
 
+from contextlib import closing
 import sqlite3
 
 from ragdb.domain.errors import StorageError
 
 
-SCHEMA_VERSION = 7
-
 SCHEMA_SQL = """
-BEGIN IMMEDIATE;
-
 CREATE TABLE collections (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -217,37 +214,66 @@ CREATE TABLE IF NOT EXISTS source_ingestion_leases (
 """
 
 
+_MIGRATIONS = (
+    SCHEMA_SQL, SCHEMA_V2_SQL, SCHEMA_V3_SQL, SCHEMA_V4_SQL, SCHEMA_V5_SQL, SCHEMA_V6_SQL,
+    "ALTER TABLE message_citations ADD COLUMN excerpt TEXT;",
+    "ALTER TABLE artifact_citations ADD COLUMN excerpt TEXT;",
+)
+SCHEMA_VERSION = len(_MIGRATIONS)
+
+
+def _execute_migration(connection: sqlite3.Connection, script: str) -> None:
+    # executescript() implicitly commits an existing transaction. SQLite's own
+    # statement check keeps semicolons inside triggers together.
+    start = 0
+    for offset, character in enumerate(script, 1):
+        if character == ";" and sqlite3.complete_statement(script[start:offset]):
+            connection.execute(script[start:offset])
+            start = offset
+    if script[start:].strip():
+        raise sqlite3.OperationalError("Incomplete SQLite migration")
+
+
 def initialize_schema(connection: sqlite3.Connection) -> None:
-    current_version = connection.execute("PRAGMA user_version").fetchone()[0]
-    if current_version > SCHEMA_VERSION:
-        raise StorageError(
-            f"数据库版本 {current_version} 高于当前支持版本 {SCHEMA_VERSION}"
-        )
     try:
-        if current_version == 0:
-            connection.executescript(SCHEMA_SQL)
-            current_version = 1
-        if current_version == 1:
-            connection.executescript(SCHEMA_V2_SQL)
-            current_version = 2
-        if current_version == 2:
-            connection.executescript(SCHEMA_V3_SQL)
-            current_version = 3
-        if current_version == 3:
-            connection.executescript(SCHEMA_V4_SQL)
-            current_version = 4
-        if current_version == 4:
-            connection.executescript(SCHEMA_V5_SQL)
-            current_version = 5
-        if current_version == 5:
-            connection.executescript(SCHEMA_V6_SQL)
-            current_version = 6
-        if current_version == 6:
+        if connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION:
+            return
+        with connection:
             connection.execute("BEGIN IMMEDIATE")
-            if connection.execute("PRAGMA user_version").fetchone()[0] < 7:
-                connection.execute("ALTER TABLE message_citations ADD COLUMN excerpt TEXT")
-        connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-        connection.commit()
+            # Another instance may have completed the upgrade while we waited.
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version < 0 or version > SCHEMA_VERSION:
+                raise StorageError(f"数据库版本 {version} 不受支持，当前版本为 {SCHEMA_VERSION}。")
+            if version == SCHEMA_VERSION:
+                return
+            for script in _MIGRATIONS[version:]:
+                _execute_migration(connection, script)
+            connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     except sqlite3.Error as exc:
-        connection.rollback()
         raise StorageError("初始化 SQLite 数据库失败") from exc
+
+
+def verify_library_schema(connection: sqlite3.Connection) -> None:
+    """Check an archive against its declared schema without upgrading the original."""
+    # SQLite's integrity_check only covers the records that still exist. Build
+    # the expected set from real migrations so new tables cannot be overlooked.
+    def structure(database: sqlite3.Connection) -> set[tuple[str, str, str]]:
+        return {tuple(row) for row in database.execute(
+            """SELECT t.type, t.name, c.name FROM sqlite_schema t, pragma_table_info(t.name) c
+               WHERE t.type = 'table' AND t.name NOT GLOB 'sqlite_*'
+                 AND t.name NOT GLOB 'chunks_fts_*'
+               UNION ALL SELECT type, name, '' FROM sqlite_schema WHERE type = 'trigger'"""
+        )}
+
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if not 1 <= version <= SCHEMA_VERSION:
+        raise StorageError("备份中的数据库版本不受支持。")
+    with closing(sqlite3.connect(":memory:")) as expected:
+        for script in _MIGRATIONS[:version]:
+            _execute_migration(expected, script)
+        if not structure(expected).issubset(structure(connection)):
+            raise StorageError("备份中的知识库缺少必需的表、字段或索引清理触发器。")
+    if version >= 5 and not connection.execute(
+        "SELECT 1 FROM embedding_operation_gate WHERE singleton_id = 1"
+    ).fetchone():
+        raise StorageError("备份中的索引维护状态不完整。")

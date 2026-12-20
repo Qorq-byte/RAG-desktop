@@ -56,3 +56,35 @@ def test_ollama_404_explains_how_to_configure_chat(body, expected):
     assert expected in str(failure.value)
     assert "模型设置" in str(failure.value)
     assert "Client error" not in str(failure.value)
+
+
+@pytest.mark.parametrize(("local", "payload"), [
+    (True, {"done": False}),
+    (True, {"done": True, "done_reason": "length"}),
+    (True, {"error": "synthetic-private-value"}),
+    (False, {"finish_reason": "length"}),
+    (False, {"finish_reason": "content_filter"}),
+    (False, {"finish_reason": "tool_calls"}),
+])
+def test_incomplete_nonstreaming_responses_are_not_answers(local, payload):
+    record = {"message": {"content": "partial"}, **payload}
+    response = record if local else {"choices": [record]}
+    with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=response))) as client:
+        model = (OllamaChatModel("m", "https://example.test", 5, client) if local else
+                 OpenAICompatibleChatModel("m", "https://example.test", "key", 5, client))
+        with pytest.raises(RuntimeError) as failure:
+            model.complete([ChatPromptMessage(role="user", content="问题")])
+        assert "synthetic-private-value" not in str(failure.value)
+
+
+@pytest.mark.parametrize("local", [True, False])
+def test_chat_connection_failure_omits_raw_errors(local):
+    def fail(request):
+        raise httpx.ConnectError("synthetic-private-value", request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(fail)) as client:
+        model = (OllamaChatModel("m", "https://example.test", 5, client) if local else
+                 OpenAICompatibleChatModel("m", "https://example.test", "key", 5, client))
+        with pytest.raises(RuntimeError) as failure:
+            model.complete([ChatPromptMessage(role="user", content="问题")])
+        assert "synthetic-private-value" not in str(failure.value)

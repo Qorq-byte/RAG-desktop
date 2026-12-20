@@ -18,7 +18,8 @@ def test_clone_is_shallow_and_filters_files(tmp_path: Path, monkeypatch: pytest.
     calls = []
     def fake_run(args, **kwargs):
         calls.append(args)
-        root = Path(args[-1]); root.mkdir()
+        root = Path(args[-1])
+        root.mkdir()
         (root / "keep.py").write_text("print(1)", encoding="utf-8")
         (root / "binary.py").write_bytes(b"\0")
         (root / "node_modules").mkdir()

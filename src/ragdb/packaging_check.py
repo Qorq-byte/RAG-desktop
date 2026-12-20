@@ -5,13 +5,18 @@ def run():
     from importlib.resources import files
     from pathlib import Path
     import tempfile
+    from uuid import uuid4
+
     import PySide6.QtWidgets
+    from PySide6.QtGui import QImage
     import docx
     import pptx
     import pymupdf
     import keyring
     import sentence_transformers
-    from ragdb.config import AppSettings, StorageSettings
+    from ragdb.auth import account_settings
+    from ragdb.config import AppSettings, StorageSettings, load_settings
+    from ragdb.desktop.theme import LIGHT, build_stylesheet
     from ragdb.application.backup import BackupService
     from ragdb.application.evaluation import benchmark
     from ragdb.infrastructure.database import SQLiteDatabase
@@ -19,8 +24,18 @@ def run():
     from ragdb.infrastructure.vectorstore.query import read_collection
     from chromadb.errors import InternalError
 
+    assert all(callable(entry) for entry in (
+        PySide6.QtWidgets.QApplication, docx.Document, pptx.Presentation, pymupdf.open,
+        keyring.get_password, sentence_transformers.SentenceTransformer,
+    ))
     dataset = json.loads(files("ragdb").joinpath("evaluation_data/benchmark.json").read_text(encoding="utf-8"))
     assert len(list(files("ragdb").joinpath("desktop/assets/welcome").iterdir())) >= 20
+    assert "chevron-down.svg" in build_stylesheet(LIGHT)
+    for direction in ("up", "down"):
+        icon = files("ragdb").joinpath(f"desktop/assets/chevron-{direction}.svg")
+        assert not QImage(str(icon)).isNull()
+    for name in ("chinese_keyword", "complex_documents", "mixed_retrieval", "evidence_locations"):
+        assert files("ragdb").joinpath(f"evaluation_data/{name}.json").is_file()
     with tempfile.TemporaryDirectory(prefix="ragdb-package-check-") as directory:
         root = Path(directory)
         settings = AppSettings(storage=StorageSettings(data_dir=root / "library"))
@@ -42,6 +57,9 @@ def run():
         archive = root / "backup.zip"
         BackupService(settings).create(archive)
         assert BackupService.verify(archive)["valid"]
-        assert BackupService.restore(archive, root / "restored").is_file()
+        user = uuid4()
+        restored = BackupService.restore(archive, root / "restored", user_id=user, auth=settings.auth)
+        scoped = account_settings(load_settings(restored, root / "empty.env"), user)
+        assert (scoped.storage.data_dir / scoped.storage.sqlite_filename).is_file()
     print(json.dumps({"status": "passed", "checks": ["imports", "offline assets", "retrieval evaluation", "isolated reader", "backup restore"]}))
     return 0

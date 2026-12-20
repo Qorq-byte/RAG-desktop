@@ -9,8 +9,8 @@ import pytest
 from ragdb.application.ingestion import LocalIngestionService
 from ragdb.application.search import SearchService
 from ragdb.config import ChunkingSettings
-from ragdb.domain.enums import RetrievalRoute, TaskItemStatus
-from ragdb.domain.errors import ConflictError, DocumentParseError
+from ragdb.domain.enums import RetrievalRoute, TaskItemStatus, TaskStatus
+from ragdb.domain.errors import ConflictError, DocumentParseError, StorageError
 from ragdb.domain.models import Chunk, Collection, RetrievedChunk
 from ragdb.infrastructure.chunking import StructuredChunker
 from ragdb.infrastructure.database import (
@@ -248,3 +248,160 @@ def test_concurrent_imports_of_same_source_do_not_stage_the_same_generation(inde
             release.set()
         assert first.result(timeout=5).source.current_generation == 1
     assert service.ingest_text(collection, "Concurrent searchable note").status == TaskItemStatus.SKIPPED
+
+
+def test_missing_staged_vector_keeps_previous_generation_and_fts(indexed_service, monkeypatch):
+    service, collection, search = indexed_service
+    url = "https://example.test/source"
+    original = service.ingest_web_page(collection, url, "原版本", "original searchable")
+    old_ids = set(service.vector_store.records)
+    store = service.vector_store
+    persist = store.upsert
+    monkeypatch.setattr(store, "upsert", lambda chunks, vectors: persist(chunks[:-1], vectors[:-1]))
+    with pytest.raises(StorageError, match="向量"):
+        service.ingest_web_page(collection, url, "新版本", "replacement " * 220)
+    assert set(store.records) == old_ids
+    assert service.source_repository.get(original.source.id).current_generation == 1
+    hit, = search.search(collection.id, "original")
+    assert hit.source_title == "原版本"
+    assert set(hit.routes) == {RetrievalRoute.KEYWORD, RetrievalRoute.VECTOR}
+
+
+@pytest.mark.parametrize("vector", [[float("nan")], [float("inf")], [], [True]])
+def test_invalid_vector_is_never_published(indexed_service, monkeypatch, vector):
+    service, collection, search = indexed_service
+    monkeypatch.setattr(service.embedding_provider, "embed_texts", lambda _: [vector])
+    with pytest.raises(StorageError, match="向量"):
+        service.ingest_text(collection, "invalid")
+    assert not service.vector_store.records
+    assert not search.search(collection.id, "invalid")
+
+
+def test_batching_rejects_dimension_change_across_requests(indexed_service, monkeypatch):
+    service, collection, _ = indexed_service
+    service.batch_size = 2
+    calls = []
+
+    def embed(texts):
+        calls.append(len(texts))
+        return [[1.0] * len(calls) for _ in texts]
+
+    monkeypatch.setattr(service.embedding_provider, "embed_texts", embed)
+    with pytest.raises(StorageError, match="维度"):
+        service.ingest_text(collection, "x" * 5200)
+    assert calls == [2, 2]
+    assert not service.vector_store.records
+
+
+def test_file_changed_while_parsing_is_retryable(indexed_service, tmp_path, monkeypatch):
+    service, collection, _ = indexed_service
+    path = tmp_path / "changing.txt"
+    path.write_text("original", encoding="utf-8")
+    parse = service.parser_registry.get_parser
+
+    def replace_on_parse(source):
+        path.write_text("updated!", encoding="utf-8")
+        return parse(source)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service.parser_registry, "get_parser", replace_on_parse)
+        with pytest.raises(DocumentParseError, match="变化"):
+            service.ingest_file(collection, path)
+    assert not service.vector_store.records
+    retried = service.ingest_file(collection, path)
+    assert retried.status == TaskItemStatus.CREATED
+    assert retried.source.current_generation == 1
+
+
+def test_force_reindex_uses_current_chunking_and_real_attributes(indexed_service, tmp_path):
+    service, collection, _ = indexed_service
+    path = tmp_path / "note%20A.txt"
+    path.write_text("资料" * 400, encoding="utf-8")
+    old = service.ingest_file(collection, path, {"course": "检索"})
+    service.chunker = StructuredChunker(ChunkingSettings(max_characters=200, overlap_characters=15))
+    assert service.ingest_file(collection, path, old.source.metadata).status == TaskItemStatus.SKIPPED
+    updated = service.ingest_file(collection, path, old.source.metadata, force_reindex=True)
+    assert updated.chunk_count > old.chunk_count
+    assert updated.source.id == old.source.id and updated.source.current_generation == 2
+    path.write_text("新版", encoding="utf-8")
+    rebuilt = service.ingest_file(collection, path, old.source.metadata, force_reindex=True)
+    assert rebuilt.source.metadata == {"filename": path.name, "size_bytes": 6, "course": "检索"}
+
+
+@pytest.mark.parametrize("previous", [False, True])
+def test_cancellation_after_staging_preserves_only_completed_data(
+    indexed_service, tmp_path, monkeypatch, previous,
+):
+    from ragdb.application.import_tracking import ImportCancelled
+
+    service, collection, _ = indexed_service
+    path = tmp_path / "cancel.txt"
+    if previous:
+        path.write_text("original note", encoding="utf-8")
+        service.ingest_file(collection, path)
+    originals = service.source_repository.list_for_collection(collection.id)
+    old_chunks = dict(service.vector_store.records)
+    path.write_text("new text for cancellation", encoding="utf-8")
+    stop = Event()
+    persist = service.vector_store.upsert
+
+    def cancel_after_upsert(chunks, vectors):
+        persist(chunks, vectors)
+        stop.set()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service.vector_store, "upsert", cancel_after_upsert)
+        with pytest.raises(ImportCancelled):
+            service.import_recorder.run(
+                collection, "file", lambda: service.ingest_file(collection, path),
+                should_cancel=stop.is_set,
+            )
+    assert service.source_repository.list_for_collection(collection.id) == originals
+    assert service.vector_store.records == old_chunks
+    task = service.task_repository.list_for_collection(collection.id)[0]
+    assert task.status == TaskStatus.CANCELLED
+    assert task.finished_at and task.failed == 0 and task.succeeded == 0 and task.updated == 0
+    retry = service.ingest_file(collection, path)
+    assert retry.source.current_generation == 1 + int(previous)
+
+
+@pytest.mark.parametrize("during", ["staging", "committed", "reply_lost"])
+def test_interrupted_import_respects_sqlite_commit(indexed_service, tmp_path, monkeypatch, during):
+    service, collection, search = indexed_service
+    path = tmp_path / "interrupted.txt"
+    path.write_text("original version", encoding="utf-8")
+    first = service.ingest_file(collection, path)
+    path.write_text("replacement content", encoding="utf-8")
+    if during == "staging":
+        target, method = service.vector_store, "upsert"
+    else:
+        target, method = service.generation_repository, "activate"
+    persist = getattr(target, method)
+
+    def interrupt(*args):
+        persist(*args)
+        if during == "reply_lost":
+            raise OSError("storage acknowledgement failed")
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(target, method, interrupt)
+        if during == "reply_lost":
+            with pytest.raises(StorageError):
+                service.ingest_file(collection, path)
+        else:
+            with pytest.raises(KeyboardInterrupt):
+                service.ingest_files(collection, [path])
+    current = service.source_repository.get(first.source.id)
+    assert current.current_generation == (1 if during == "staging" else 2)
+    active_ids = service.generation_repository.indexed_ids(current)
+    assert active_ids and service.vector_store.has_chunks(collection.id, active_ids)
+    if during == "staging":
+        assert set(service.vector_store.records) == set(active_ids)
+    assert search.search(collection.id, "original" if during == "staging" else "replacement")
+    task = service.task_repository.list_for_collection(collection.id)[0]
+    assert task.finished_at
+    assert task.status == (TaskStatus.FAILED if during == "reply_lost" else TaskStatus.CANCELLED)
+    retry = service.ingest_file(collection, path)
+    assert retry.source.current_generation == 2
+    assert set(service.vector_store.records) == set(service.generation_repository.indexed_ids(retry.source))

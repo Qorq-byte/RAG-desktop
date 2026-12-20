@@ -1,6 +1,7 @@
 """PowerPoint parser preserving slide numbers and titles."""
 
 from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from ragdb.domain.enums import SourceType
 from ragdb.domain.errors import DocumentParseError
@@ -8,9 +9,17 @@ from ragdb.domain.models import Document, DocumentUnit, Source, SourcePosition
 from ragdb.infrastructure.parsers._common import source_path
 
 
+def _content_shapes(shapes):
+    for shape in shapes:
+        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+            yield from _content_shapes(shape.shapes)
+        else:
+            yield shape
+
+
 class PowerPointParser:
     name = "powerpoint"
-    version = "1.0"
+    version = "1.1"
 
     def supports(self, source: Source) -> bool:
         return source.source_type is SourceType.POWERPOINT
@@ -25,7 +34,7 @@ class PowerPointParser:
         units: list[DocumentUnit] = []
         for slide_number, slide in enumerate(presentation.slides, start=1):
             parts: list[str] = []
-            for shape in slide.shapes:
+            for shape in _content_shapes(slide.shapes):
                 if getattr(shape, "has_text_frame", False):
                     text = shape.text.strip()
                     if text:

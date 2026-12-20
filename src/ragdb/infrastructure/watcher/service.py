@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from threading import Lock
 
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
@@ -12,20 +13,20 @@ from watchdog.observers import Observer
 class DebouncedPathEvents:
     def __init__(self, delay_seconds: float, clock: Callable[[], float]) -> None:
         self.delay_seconds, self.clock = delay_seconds, clock
-        self._events: dict[Path, str] = {}
-        self._times: dict[Path, float] = {}
+        self._events: dict[Path, tuple[str, float]] = {}
+        self._lock = Lock()
 
     def add(self, path: Path, event: str) -> None:
-        path = path.resolve()
-        self._events[path], self._times[path] = event, self.clock()
+        # Do not follow a link before the consumer validates the watched root.
+        path = path.absolute()
+        with self._lock:
+            self._events[path] = event, self.clock()
 
     def ready(self) -> tuple[tuple[Path, str], ...]:
-        now = self.clock()
-        paths = sorted((path for path, at in self._times.items() if now - at >= self.delay_seconds), key=str)
-        result = tuple((path, self._events.pop(path)) for path in paths)
-        for path in paths:
-            self._times.pop(path)
-        return result
+        with self._lock:
+            now = self.clock()
+            paths = sorted((path for path, (_, at) in self._events.items() if now - at >= self.delay_seconds), key=str)
+            return tuple((path, self._events.pop(path)[0]) for path in paths)
 
 
 class PathEventHandler(FileSystemEventHandler):
@@ -45,6 +46,12 @@ class PathEventHandler(FileSystemEventHandler):
     def on_deleted(self, event) -> None:
         if not event.is_directory:
             self.events.add(Path(event.src_path), "delete")
+
+    def on_moved(self, event) -> None:
+        if not event.is_directory:
+            self.events.add(Path(event.src_path), "delete")
+            if event.dest_path:
+                self.events.add(Path(event.dest_path), "upsert")
 
 
 def start_observer(path: Path, events: DebouncedPathEvents) -> Observer:

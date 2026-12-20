@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from contextlib import contextmanager
 from typing import Any, Protocol
 
 import os
@@ -14,6 +15,7 @@ from dotenv import dotenv_values
 import tomlkit
 from pydantic import SecretStr
 
+from ragdb.application.resources import managed_adapter
 from ragdb.config import AppSettings, ChatSettings, EmbeddingSettings, load_settings
 from ragdb.domain.models import ChatPromptMessage
 from ragdb.infrastructure.chat.factory import create_chat_model
@@ -62,20 +64,48 @@ class ModelSettingsService:
             })
         return settings
 
+    @contextmanager
+    def _credential_changes(self, updates: dict[str, str | None]):
+        """Compensate vault writes if the related config or profile cannot be committed."""
+        previous = {}
+        try:
+            for name, value in updates.items():
+                old = self.credentials.get(name)
+                if old == value:
+                    continue
+                if value is None:
+                    self.credentials.delete(name)
+                else:
+                    self.credentials.set(name, value)
+                previous[name] = old
+            yield
+        except BaseException as error:
+            for name, old in reversed(previous.items()):
+                try:
+                    if old is None:
+                        self.credentials.delete(name)
+                    else:
+                        self.credentials.set(name, old)
+                except Exception:
+                    error.add_note("凭据回滚未完成，请在系统凭据库中核对该服务。")
+            raise
+
     def save_chat(self, settings: ChatSettings, api_key: str | None = None) -> AppSettings:
         previous = load_settings(self.config_path, self.env_file).chat
         legacy = self.credentials.get("chat.cloud_api_key") if settings.provider == "cloud" else None
+        updates = {}
         if legacy:
-            self.credentials.set(chat_credential_name(previous), legacy)
-            self.credentials.delete("chat.cloud_api_key")
+            old_name = chat_credential_name(previous)
+            if not self.credentials.get(old_name):
+                updates[old_name] = legacy
+            updates["chat.cloud_api_key"] = None
         name = chat_credential_name(settings)
-        if api_key:
-            self.credentials.set(name, api_key)
-        elif api_key == "":
-            self.credentials.delete(name)
-            if name == chat_credential_name(previous):
-                self.credentials.delete("chat.cloud_api_key")
-        self._save_section("chat", settings.model_dump(exclude={"cloud_api_key"}))
+        if api_key is not None and not self._secret_overridden("chat"):
+            updates[name] = api_key or None
+            if not api_key and name == chat_credential_name(previous):
+                updates["chat.cloud_api_key"] = None
+        with self._credential_changes(updates):
+            self._save_section("chat", settings.model_dump(exclude={"cloud_api_key"}))
         return self.load()
 
     def prepare(self, section: str, settings, api_key: str | None = None):
@@ -89,6 +119,8 @@ class ModelSettingsService:
         candidate = type(settings).model_validate(values)
         if candidate.provider == "cloud":
             if "cloud_api_key" in sources:
+                if candidate.cloud_base_url.rstrip("/") != effective.cloud_base_url.rstrip("/"):
+                    raise ValueError("密钥由环境配置管理，请在同一配置来源中修改服务地址和密钥。")
                 secret = effective.cloud_api_key
             elif api_key is not None:
                 secret = SecretStr(api_key) if api_key else None
@@ -112,16 +144,21 @@ class ModelSettingsService:
                     settings.ollama_base_url if settings.provider == "ollama" else
                     getattr(settings, "local_base_url", None))
         if endpoint is not None:
-            try:
-                parsed = urlsplit(endpoint)
-                valid = parsed.scheme in {"http", "https"} and parsed.hostname and parsed.port != 0
-                valid = valid and not (parsed.username or parsed.password or parsed.query or parsed.fragment)
-            except ValueError:
-                valid = False
-            if not valid:
-                raise ValueError("服务地址须为 HTTP(S) 地址，不能包含密码、查询参数或片段。")
+            ModelSettingsService.validate_endpoint(endpoint)
         if require_key and settings.provider == "cloud" and not settings.cloud_api_key:
             raise ValueError("请填写云端 API Key；更换服务地址时需重新提供密钥。")
+
+    @staticmethod
+    def validate_endpoint(endpoint: str) -> None:
+        try:
+            parsed = urlsplit(endpoint)
+            valid = parsed.scheme in {"http", "https"} and parsed.hostname and parsed.port != 0
+            valid = valid and not (parsed.username or parsed.password or parsed.query or parsed.fragment)
+            valid = valid and not any(char.isspace() for char in endpoint)
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError("服务地址须为 HTTP(S) 地址，不能包含密码、查询参数或片段。")
 
     def clear_credential(self, section: str, settings) -> None:
         if "cloud_api_key" in self.field_sources(section):
@@ -136,35 +173,80 @@ class ModelSettingsService:
             self.credentials.delete("embedding.cloud_api_key")
 
     def save_embedding(self, settings: EmbeddingSettings, api_key: str | None = None) -> AppSettings:
-        self._save_section("embedding", settings.model_dump(exclude={"cloud_api_key"}))
         fingerprint = embedding_profile_fingerprint(settings)
         key_name = f"embedding.{fingerprint}.cloud_api_key"
-        if api_key:
-            self.credentials.set(key_name, api_key)
-        elif api_key == "":
-            self.credentials.delete(key_name)
-            self.credentials.delete("embedding.cloud_api_key")
+        updates = {}
+        if api_key is not None and not self._secret_overridden("embedding"):
+            updates[key_name] = api_key or None
+            if not api_key:
+                updates["embedding.cloud_api_key"] = None
+        with self._credential_changes(updates):
+            self._save_section("embedding", settings.model_dump(exclude={"cloud_api_key"}))
         return self.load()
 
-    def store_embedding_credential(self, settings: EmbeddingSettings) -> None:
-        if settings.provider == "cloud" and settings.cloud_api_key is not None:
+    def embedding_credential_change(self, settings: EmbeddingSettings):
+        updates = {}
+        if settings.provider == "cloud" and settings.cloud_api_key and not self._secret_overridden("embedding"):
             fingerprint = embedding_profile_fingerprint(settings)
-            self.credentials.set(
-                f"embedding.{fingerprint}.cloud_api_key",
-                settings.cloud_api_key.get_secret_value(),
-            )
+            updates[f"embedding.{fingerprint}.cloud_api_key"] = settings.cloud_api_key.get_secret_value()
+        return self._credential_changes(updates)
+
+    def store_embedding_credential(self, settings: EmbeddingSettings) -> None:
+        with self.embedding_credential_change(settings):
+            pass
 
     def persist_embedding(self, settings: EmbeddingSettings) -> None:
         """Sync the published profile without loading credentials or environment overrides."""
         self._save_section("embedding", settings.model_dump(exclude={"cloud_api_key"}))
 
+    def sync_token(self, profile: str) -> str:
+        """Bind a pending write to one published profile and one unchanged TOML file."""
+        path = self.config_path.resolve()
+        digest = hashlib.sha256(f"{path}\0{profile}\0".encode())
+        try:
+            digest.update(b"exists\0" + path.read_bytes())
+        except FileNotFoundError:
+            digest.update(b"absent")
+        return digest.hexdigest()
+
+    def sync_after_rebuild(
+        self, settings: EmbeddingSettings, data_dir: Path, *, requested: str | None = None,
+    ) -> str | None:
+        """Only retry a failed, explicitly requested switch. Preserve unrelated edits."""
+        pending = data_dir / ".embedding-config.pending"
+        manual = "当前索引与配置文件不同，已保留手动配置。检索继续使用活动模型，如需切换请确认并重建。"
+        try:
+            if pending.is_symlink():
+                return manual
+            revision = self.sync_token(embedding_profile_fingerprint(settings))
+            if requested is None:
+                if not pending.is_file() or pending.read_bytes() != revision.encode("ascii"):
+                    return manual
+            elif requested != revision:
+                return manual
+        except (OSError, RuntimeError):
+            return manual
+        try:
+            self.persist_embedding(settings)
+        except (OSError, RuntimeError):
+            try:
+                pending.write_bytes(revision.encode("ascii"))
+            except OSError:
+                return "索引已切换，配置文件和重试标记未能保存。请检查目录权限及模型设置。"
+            return "索引已切换，配置文件同步失败。若文件未被编辑，下次启动会重试同步。"
+        try:
+            pending.unlink(missing_ok=True)
+        except OSError:
+            return "配置已保存，但旧重试标记未能清除，请检查账号目录权限。"
+        return None
+
     def test_chat(self, settings: ChatSettings) -> None:
-        model = create_chat_model(settings)
-        model.complete([ChatPromptMessage(role="user", content="Reply with OK.")])
+        with managed_adapter(create_chat_model(settings)) as model:
+            model.complete([ChatPromptMessage(role="user", content="Reply with OK.")])
 
     def test_embedding(self, settings: EmbeddingSettings) -> None:
-        provider = create_embedding_provider(settings)
-        vectors = provider.embed_texts(["RAG model connectivity test."])
+        with managed_adapter(create_embedding_provider(settings)) as provider:
+            vectors = provider.embed_texts(["RAG model connectivity test."])
         if len(vectors) != 1 or not vectors[0] or not all(map(_is_finite_number, vectors[0])):
             raise RuntimeError("嵌入服务返回了无效向量。")
 

@@ -317,6 +317,57 @@ def test_published_profile_recovers_after_toml_sync_failure(tmp_path, monkeypatc
     assert load_settings(config).embedding.local_model == "replacement"
 
 
+@pytest.mark.parametrize("sync_was_pending", [False, True])
+def test_startup_keeps_a_manually_edited_file_and_the_active_index(tmp_path, monkeypatch, sync_was_pending):
+    from ragdb.application.model_settings import ModelSettingsService
+    from ragdb.runtime import ApplicationRuntime
+
+    config = tmp_path / "local.toml"
+    storage = f"[storage]\ndata_dir = '{tmp_path.as_posix()}'\n"
+    config.write_text(storage + "[embedding]\nlocal_model = 'active'\n", encoding="utf8")
+    runtime = ApplicationRuntime.from_config(config)
+    if sync_was_pending:
+        with monkeypatch.context() as changes:
+            def unavailable(*_):
+                raise OSError("unavailable")
+
+            changes.setattr(ModelSettingsService, "persist_embedding", unavailable)
+            changes.setattr("ragdb.application.embedding_rebuild.create_embedding_provider", lambda _: FakeEmbeddingProvider())
+            assert runtime.rebuild_embeddings(EmbeddingSettings(local_model="rebuilt")).configuration_warning
+    runtime.close()
+    config.write_text(storage + "# chosen by user\n[embedding]\nlocal_model = 'draft'\n", encoding="utf8")
+    original = config.read_bytes()
+    reopened = ApplicationRuntime.from_config(config)
+    assert reopened.settings.embedding.local_model == ("rebuilt" if sync_was_pending else "active")
+    assert config.read_bytes() == original
+    assert reopened.configuration_warning and "重建" in reopened.configuration_warning
+    reopened.close()
+
+
+def test_config_edited_during_rebuild_is_retained_on_disk_and_after_restart(tmp_path, monkeypatch):
+    from ragdb.runtime import ApplicationRuntime
+
+    config = tmp_path / "local.toml"
+    storage = f"[storage]\ndata_dir = '{tmp_path.as_posix()}'\n"
+    config.write_text(storage, encoding="utf8")
+    runtime = ApplicationRuntime.from_config(config)
+    replacement = storage + "[embedding]\nlocal_model = 'manual-edit'\n"
+
+    def edit_during_request(_):
+        config.write_text(replacement, encoding="utf8")
+        return FakeEmbeddingProvider()
+
+    monkeypatch.setattr("ragdb.application.embedding_rebuild.create_embedding_provider", edit_during_request)
+    result = runtime.rebuild_embeddings(EmbeddingSettings(local_model="new-index"))
+    assert result.changed and result.configuration_warning
+    assert config.read_text(encoding="utf8") == replacement
+    runtime.close()
+    reopened = ApplicationRuntime.from_config(config)
+    assert reopened.settings.embedding.local_model == "new-index"
+    assert config.read_text(encoding="utf8") == replacement
+    reopened.close()
+
+
 def test_rebuild_gate_blocks_another_process(tmp_path):
     path = tmp_path / "db.sqlite3"
     database = SQLiteDatabase(path)

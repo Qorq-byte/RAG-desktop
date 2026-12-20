@@ -1,6 +1,7 @@
 """Logging setup with optional sensitive-value redaction."""
 
 import logging
+import re
 from collections.abc import Iterable
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -8,20 +9,48 @@ from pathlib import Path
 from rich.logging import RichHandler
 
 
+_AUTHORIZATION = re.compile(r"(?i)(\bbearer\s+)[^\s,'\";]+")
+_URL_QUERY = re.compile(r"(https?://[^\s?#]+)\?[^\s#]+", re.IGNORECASE)
+
+
 class RedactingFilter(logging.Filter):
     """Replace configured secret values before a record reaches handlers."""
 
     def __init__(self, sensitive_values: Iterable[str] = ()) -> None:
         super().__init__()
-        self._sensitive_values = tuple(value for value in sensitive_values if value)
+        self._sensitive_values = tuple(sorted(
+            {value for value in sensitive_values if value}, key=len, reverse=True
+        ))
 
-    def filter(self, record: logging.LogRecord) -> bool:
-        message = record.getMessage()
+    def _redact(self, message: str) -> str:
         for value in self._sensitive_values:
             message = message.replace(value, "***")
-        record.msg = message
+        message = _AUTHORIZATION.sub(r"\1***", message)
+        return _URL_QUERY.sub(r"\1?***", message)
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = self._redact(record.getMessage())
         record.args = ()
+        # Both Rich and logging.Formatter can otherwise reconstruct the raw exception.
+        if record.exc_info:
+            record.exc_text = logging.Formatter().formatException(record.exc_info)
+            record.exc_info = None
+        if record.exc_text:
+            record.exc_text = self._redact(record.exc_text)
+        if record.stack_info:
+            record.stack_info = self._redact(record.stack_info)
         return True
+
+
+def close_file_handlers() -> None:
+    """Release only our own account log files before switching or removing an account."""
+    root = logging.getLogger()
+    for handler in tuple(root.handlers):
+        if isinstance(handler, RotatingFileHandler) and any(
+            isinstance(item, RedactingFilter) for item in handler.filters
+        ):
+            root.removeHandler(handler)
+            handler.close()
 
 
 def configure_logging(

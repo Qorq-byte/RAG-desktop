@@ -126,7 +126,7 @@ def test_failed_count_does_not_keep_stale_value_and_recovers(runtime, monkeypatc
         with monkeypatch.context() as patch:
             def fail(*args, **kwargs):
                 raise OSError("database unavailable")
-            patch.setattr(type(app.conversations), "list_for_collection", fail)
+            patch.setattr(type(app.conversations), "count_for_collection", fail)
             page.show_collection(collection.id, collection.name, 2)
             assert values(page) == ("1", "—", "1", "1")
             assert "失败" in page.guidance.text()
@@ -144,9 +144,9 @@ def test_collection_read_failure_clears_all_counts_and_recovers(runtime, monkeyp
     page.show_collection(collection.id, collection.name, 1)
     try:
         with monkeypatch.context() as patch:
-            def fail():
+            def fail(*args):
                 raise OSError("database unavailable")
-            patch.setattr(app, "collection_service", fail)
+            patch.setattr(type(app.collections), "get", fail)
             page.refresh()
             assert values(page) == ("—",) * 4
             assert "失败" in page.summary.text()
@@ -154,6 +154,27 @@ def test_collection_read_failure_clears_all_counts_and_recovers(runtime, monkeyp
         assert values(page) == ("1", "1", "1", "1")
     finally:
         page.close()
+
+
+def test_navigation_and_overview_do_not_materialize_results_to_count(runtime, monkeypatch):
+    app, collection = runtime
+    add_records(app, collection)
+    window = MainWindow(app)
+    window.collections_page.collections.setCurrentRow(0)
+    try:
+        def forbid(*args, **kwargs):
+            pytest.fail("counts must not deserialize complete records")
+
+        for store in (app.artifacts, app.conversations, app.tasks, SQLiteSourceRepository(app.database)):
+            monkeypatch.setattr(type(store), "list_for_collection", forbid)
+        monkeypatch.setattr(type(app.collections), "list_all", forbid)
+        window.overview_page.refresh()
+        window.refresh_navigation_counts()
+        assert values(window.overview_page) == ("1",) * 4
+        assert window.navigation.buttons[4].count_badge.text() == "1"
+        assert window.navigation.collection_count.text() == "1"
+    finally:
+        window.close()
 
 
 def test_background_desktop_import_updates_visible_overview(runtime, monkeypatch):

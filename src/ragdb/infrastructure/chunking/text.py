@@ -30,6 +30,10 @@ class TextChunker:
                     unit.position.page,
                     unit.position.slide,
                     unit.position.heading_path,
+                    unit.position.anchor,
+                    unit.position.line_start,
+                    unit.metadata.get("block_type"),
+                    unit.metadata.get("table_index"),
                 ),
             )
             for unit in document.units

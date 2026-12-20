@@ -1,9 +1,9 @@
 """Application configuration loading and validation."""
 
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -22,6 +22,35 @@ class StorageSettings(ConfigSection):
     data_dir: Path = Path(".data")
     sqlite_filename: str = "ragdb.sqlite3"
     chroma_directory: str = "chroma"
+
+    @field_validator("sqlite_filename", "chroma_directory")
+    @classmethod
+    def validate_relative_path(cls, value: str) -> str:
+        # Check Windows syntax on every host, including archives verified elsewhere.
+        path = PureWindowsPath(value)
+        if (not path.parts or path.anchor or any(ord(c) < 32 or c in '<>:"|?*' for c in value)
+                or any(part.endswith((" ", ".")) or PureWindowsPath(part).is_reserved()
+                       for part in path.parts)):
+            raise ValueError("存储子路径必须是数据目录内的有效相对路径，不能包含盘符或上级目录。")
+        return value
+
+    @property
+    def account_files(self) -> tuple[str, ...]:
+        """Known files that must stay separate and below the account root."""
+        return (
+            self.sqlite_filename, f"{self.chroma_directory}/chroma.sqlite3", "logs/ragdb.log",
+            "profile.json", "profile.tmp", "profile-avatar.png", "profile-avatar.tmp.png",
+            ".embedding-config.pending",
+        )
+
+    @model_validator(mode="after")
+    def validate_distinct_paths(self) -> Self:
+        files = {PureWindowsPath(path) for path in self.account_files}
+        directories = {parent for file in files for parent in file.parents}
+        directories.update((PureWindowsPath("cache"), PureWindowsPath("cache/repos")))
+        if len(files) != len(self.account_files) or files & directories:
+            raise ValueError("SQLite 文件、向量目录和账号文件不能占用同一路径。")
+        return self
 
 
 class AuthSettings(ConfigSection):

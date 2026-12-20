@@ -5,6 +5,7 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .test-temp/
+.audit-work/
 .uv-cache/
 .ruff_cache/
 .coverage
@@ -20,6 +21,9 @@ venv/
 .data/
 .superpowers/
 .env
+.env.*
+!.env.example
+config.local.toml
 *.log
 
 # Editors and operating systems

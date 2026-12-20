@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager, ExitStack, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
+from ragdb.application.resources import managed_adapter
+from ragdb.application.vectors import validate_vectors
 from ragdb.config import EmbeddingSettings
 from ragdb.domain.errors import StorageError
 from ragdb.domain.models import Source
@@ -53,6 +55,7 @@ class EmbeddingRebuildService:
         *,
         batch_size: int = 32,
         gate: SQLiteEmbeddingOperationGate | None = None,
+        publication_guard: Callable[[], AbstractContextManager] = nullcontext,
     ) -> None:
         if batch_size < 1:
             raise ValueError("batch_size must be positive")
@@ -60,6 +63,7 @@ class EmbeddingRebuildService:
         self.chroma_directory = chroma_directory
         self.batch_size = batch_size
         self.gate = gate or SQLiteEmbeddingOperationGate(database)
+        self.publication_guard = publication_guard
         self.collections = SQLiteCollectionRepository(database)
         self.sources = SQLiteSourceRepository(database)
         self.chunks = SQLiteChunkRepository(database)
@@ -74,7 +78,7 @@ class EmbeddingRebuildService:
     ) -> EmbeddingRebuildResult:
         fingerprint = embedding_profile_fingerprint(settings)
         self._check_cancel(should_cancel)
-        with self.gate.rebuild():
+        with self.gate.rebuild(), ExitStack() as resources:
             active = self.profiles.get()
             if active is None:
                 raise StorageError("请先初始化当前活动嵌入配置，再执行重建。")
@@ -82,9 +86,9 @@ class EmbeddingRebuildService:
             if fingerprint == active_fingerprint and active_namespace == fingerprint:
                 return EmbeddingRebuildResult(fingerprint, 0, 0, False)
             self._check_cancel(should_cancel)
-            provider = create_embedding_provider(settings)
+            provider = resources.enter_context(managed_adapter(create_embedding_provider(settings)))
             probe = provider.embed_texts(["RAG embedding profile verification."])
-            self._validate_vectors(probe, 1)
+            validate_vectors(probe, 1)
             self._check_cancel(should_cancel)
 
             collections = list(self.collections.list_all())
@@ -117,7 +121,7 @@ class EmbeddingRebuildService:
                         self._check_cancel(should_cancel)
                         batch = source_chunks[start : start + self.batch_size]
                         vectors = provider.embed_texts([chunk.text for chunk in batch])
-                        self._validate_vectors(vectors, len(batch))
+                        validate_vectors(vectors, len(batch))
                         if len(vectors[0]) != len(probe[0]):
                             raise StorageError("嵌入模型在重建期间改变了向量维度。")
                         self._check_cancel(should_cancel)
@@ -141,7 +145,9 @@ class EmbeddingRebuildService:
                     self._verify_query(target, collection_id, vector)
                     self._check_cancel(should_cancel)
                 self._check_cancel(should_cancel)
-                self.profiles.activate(settings, fingerprint)
+                with self.publication_guard():
+                    self._check_cancel(should_cancel)
+                    self.profiles.activate(settings, fingerprint)
                 return EmbeddingRebuildResult(fingerprint, completed, len(collections), True)
             except BaseException as exc:
                 for collection in collections:
@@ -179,14 +185,3 @@ class EmbeddingRebuildService:
     def _check_cancel(should_cancel: Callable[[], bool] | None) -> None:
         if should_cancel is not None and should_cancel():
             raise EmbeddingRebuildCancelled("嵌入重建已取消；旧索引仍保持活动状态。")
-
-    @staticmethod
-    def _validate_vectors(vectors: Sequence[Sequence[float]], expected_count: int) -> None:
-        if len(vectors) != expected_count or any(not vector for vector in vectors):
-            raise StorageError("嵌入模型返回的向量数量或内容无效。")
-        dimensions = {len(vector) for vector in vectors}
-        if len(dimensions) != 1 or any(
-            not isinstance(value, (int, float)) or not math.isfinite(value)
-            for vector in vectors for value in vector
-        ):
-            raise StorageError("嵌入模型返回了维度不一致或非有限数值向量。")

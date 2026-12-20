@@ -25,14 +25,16 @@ def run(ctx: typer.Context, output: Path, dataset: Path | None = None,
         raise typer.BadParameter("报告已存在，请指定新的输出文件。")
     if collection is not None and (not collection.strip() or dataset is None or offline):
         raise typer.BadParameter("现有集合评估需要 --dataset，且不能使用 --offline。")
-    from ragdb.cli import _require_verified_account, load_settings
+    from ragdb.cli import _cli_settings, _require_verified_account
 
     try:
-        settings = load_settings(config_path=ctx.find_root().obj["config_path"])
+        settings = _cli_settings(ctx.find_root().obj["config_path"])
         if collection is not None:
             settings = _require_verified_account(ctx, settings)
         source = dataset if dataset else files("ragdb").joinpath("evaluation_data/benchmark.json")
         data = json.loads(source.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("评估集必须是包含 queries 的 JSON 对象。")
         if collection is not None:
             report = evaluate_existing(data, settings, collection, k=k, min_recall=min_recall, min_mrr=min_mrr)
         else:
@@ -42,9 +44,14 @@ def run(ctx: typer.Context, output: Path, dataset: Path | None = None,
         output.parent.mkdir(parents=True, exist_ok=True)
         with output.open("x", encoding="utf-8") as stream:
             json.dump(report, stream, ensure_ascii=False, indent=2)
-    except (RagdbError, sqlite3.Error, OSError, KeyError, ValueError, RuntimeError) as error:
+    except (RagdbError, sqlite3.Error, OSError, KeyError, ValueError, TypeError, RuntimeError) as error:
         typer.echo(f"评估失败：{error}", err=True)
         raise typer.Exit(2) from error
+    failures = report.get("import_failures", {})
+    if failures:
+        typer.echo(f"有 {sum(failures.values())} 份评估资料导入失败，详情见报告中的 imports。", err=True)
+        if failures.get("EmbeddingConnectionError"):
+            typer.echo("请先在模型设置中测试嵌入模型连接，并确认模型已安装或服务可用。", err=True)
     typer.echo(json.dumps({"passed": report["passed"], "metrics": report["metrics"], "report": str(output)}, ensure_ascii=False))
     if not report["passed"]:
         raise typer.Exit(1)

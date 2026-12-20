@@ -34,6 +34,9 @@ def verify(archive: Path):
 
 
 @app.command("restore")
-def restore(archive: Path, destination: Path):
-    """恢复到尚不存在的新目录，返回可使用的 config.toml。"""
-    _run(lambda: {"config": BackupService.restore(archive, destination)})
+def restore(ctx: typer.Context, archive: Path, destination: Path):
+    """恢复到新目录的当前账号下，返回可使用的 config.toml。"""
+    context = ctx.find_root().obj
+    _run(lambda: {"config": BackupService.restore(
+        archive, destination, user_id=context["session"].user_id, auth=context["settings"].auth,
+    )})

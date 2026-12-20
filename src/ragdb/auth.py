@@ -10,7 +10,7 @@ import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
@@ -42,26 +42,41 @@ class PendingRegistration:
     expires_at: int
 
 
+def account_directory(base_data_dir: Path, user_id: UUID) -> Path:
+    """Resolve aliases for validation but retain the caller's relative path."""
+    if not isinstance(user_id, UUID):
+        raise AuthError("账号标识无效，无法打开本机资料。")
+    relative = Path("accounts") / str(user_id)
+    target = base_data_dir / relative
+    try:
+        if target.resolve() != base_data_dir.resolve() / relative:
+            raise AuthError("账号目录指向其他位置，已停止访问。请检查数据目录。")
+    except (OSError, RuntimeError) as error:
+        raise AuthError("无法检查本机账号目录，请检查路径和访问权限。") from error
+    return target
+
+
 def account_settings(settings: AppSettings, user_id: UUID) -> AppSettings:
     """Keep pre-registration data untouched and isolate each account on disk."""
-
-    storage = settings.storage.model_copy(
-        update={"data_dir": settings.storage.data_dir / "accounts" / str(user_id)}
-    )
+    base = settings.storage
+    target = account_directory(base.data_dir, user_id)
+    try:
+        root = target.resolve()
+        for child in (*base.account_files, base.chroma_directory, "cache", "cache/repos"):
+            if root not in (target / child).resolve().parents:
+                raise AuthError("知识库路径超出当前账号目录，已停止访问。请检查存储设置。")
+    except (OSError, RuntimeError) as error:
+        raise AuthError("无法检查知识库路径，请检查存储设置和访问权限。") from error
+    storage = base.model_copy(update={"data_dir": target})
     return settings.model_copy(update={"storage": storage})
 
 
 def delete_local_account_data(base_data_dir: Path, user_id: UUID) -> None:
     """Remove exactly one account directory after server-side deletion succeeds."""
-    root = base_data_dir.resolve()
-    accounts = root / "accounts"
-    target = accounts / str(user_id)
-    if (accounts.exists() and accounts.is_symlink()) or target.is_symlink():
-        raise OSError("账号数据目录包含符号链接，已停止清理。")
-    resolved_accounts = accounts.resolve()
-    resolved_target = target.resolve()
-    if resolved_accounts.parent != root or resolved_target.parent != resolved_accounts:
-        raise OSError("账号数据目录不在预期位置，已停止清理。")
+    try:
+        target = account_directory(base_data_dir, user_id)
+    except AuthError as error:
+        raise OSError("账号数据目录不在预期位置，已停止清理。") from error
     if target.exists():
         shutil.rmtree(target)
 
@@ -75,8 +90,17 @@ class AuthService:
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         url = settings.url.strip().rstrip("/")
-        parsed = urlparse(url)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.path not in ("", "/"):
+        try:
+            parsed = urlsplit(url)
+            valid = (
+                parsed.scheme == "https" and parsed.hostname and parsed.port != 0
+                and parsed.username is None and parsed.password is None
+                and not (parsed.path or parsed.query or parsed.fragment)
+                and not any(c.isspace() or c in "\\?#" for c in url)
+            )
+        except ValueError:
+            valid = False
+        if not valid:
             raise AuthError("请先配置有效的 HTTPS 认证项目 URL。")
         key = settings.publishable_key.strip()
         if not key or key.startswith("sb_secret_"):

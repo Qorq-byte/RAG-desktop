@@ -121,6 +121,10 @@ def test_sidebar_controls_keep_original_style_and_never_drip(ui):
 def test_theme_icons_excluded_but_top_bar_action_enabled(ui):
     from ragdb.desktop.wet_paint import paint_allowed
     window, manager = ui
+    assert not window.top_bar.detail_button.isVisible()
+    window.navigation.select_page(2)
+    APP.processEvents()
+    assert window.top_bar.detail_button.isVisible()
     manager.set_mode('light')
     manager.set_reduce_motion(False)
     control = APP._ragdb_wet_paint

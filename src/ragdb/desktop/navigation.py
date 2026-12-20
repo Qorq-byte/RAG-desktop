@@ -1,14 +1,18 @@
 """Animated sidebar and top bar for the desktop workbench."""
 
 from random import choice
+from html import escape
 
-from PySide6.QtCore import QEasingCurve, Property, QPropertyAnimation, QRect, Qt, Signal
+from PySide6.QtCore import QEasingCurve, Property, QPropertyAnimation, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QEnterEvent, QKeyEvent, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
+    QSizePolicy,
+    QStyleOptionButton,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -36,8 +40,10 @@ class NavButton(QPushButton):
     )
 
     def __init__(self, icon_text: str, label: str, page: int) -> None:
-        super().__init__(f"{icon_text}   {label}")
+        super().__init__(label)
         self.icon_text, self.label, self.page = icon_text, label, page
+        self._collapsed = False
+        self._count = None
         self._line_index = choice(range(len(self.LINE_COLORS)))
         self.dark_mode = False
         self.setCheckable(True)
@@ -54,6 +60,8 @@ class NavButton(QPushButton):
         self.count_badge.hide()
 
     def set_count(self, count: int | None) -> None:
+        self._count = count
+        self.setToolTip(self.label if count is None else f"{self.label} · {count}")
         if count is None:
             self.count_badge.hide()
             return
@@ -66,7 +74,7 @@ class NavButton(QPushButton):
         self.count_badge.adjustSize()
         self.count_badge.setFixedSize(max(24, self.count_badge.width() + 8), 22)
         self._place_count_badge()
-        self.count_badge.show()
+        self.count_badge.setVisible(not self._collapsed)
 
     def _place_count_badge(self) -> None:
         self.count_badge.move(self.width() - self.count_badge.width() - 9,
@@ -85,9 +93,16 @@ class NavButton(QPushButton):
         return QColor(self.LINE_COLORS[self._line_index][int(self.dark_mode)])
 
     def set_collapsed(self, collapsed: bool) -> None:
-        self.setText(
-            self.icon_text if collapsed else f"{self.icon_text}   {self.label}"
-        )
+        self._collapsed = collapsed
+        self.setText(self.icon_text if collapsed else self.label)
+        self.count_badge.setVisible(not collapsed and self._count is not None)
+
+    def initStyleOption(self, option: QStyleOptionButton) -> None:
+        super().initStyleOption(option)
+        # The text of a collapsed item remains available to assistive tools,
+        # while the visible icon is drawn independently of installed fonts.
+        if getattr(self, "_collapsed", False):
+            option.text = ""
 
     def enterEvent(self, event: QEnterEvent) -> None:
         self.hovered.emit(self)
@@ -97,12 +112,40 @@ class NavButton(QPushButton):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        color = self.indicator_color
-        painter.setPen(QPen(color, 2))
-        for y, width in ((7, 13), (13, 17), (self.height() - 8, 13)):
-            painter.drawLine(2, y, width, y)
         if self.isChecked():
-            painter.drawLine(5, self.height() // 2, 27, self.height() // 2)
+            painter.setPen(QPen(self.indicator_color, 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            painter.drawLine(2, 12, 2, self.height() - 12)
+        tokens = DARK if self.dark_mode else LIGHT
+        color = QColor(tokens["accent" if self.isChecked() else "muted"])
+        painter.setPen(QPen(color, 1.65, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                            Qt.PenJoinStyle.RoundJoin))
+        painter.translate((self.width() - 20) // 2 if self._collapsed else 12, (self.height() - 20) // 2)
+        if self.page == 0:
+            for x in (2, 12):
+                for y in (2, 12):
+                    painter.drawRoundedRect(QRectF(x, y, 6, 6), 1.4, 1.4)
+        elif self.page == 1:
+            for x in (2, 6, 10):
+                painter.drawLine(x, 3, x, 17)
+            painter.drawLine(14, 4, 18, 17)
+        elif self.page == 2:
+            painter.drawEllipse(QRectF(2, 2, 12, 12))
+            painter.drawLine(13, 13, 18, 18)
+        elif self.page == 3:
+            painter.drawRoundedRect(QRectF(1.5, 2, 17, 13), 4, 4)
+            painter.drawLine(6, 15, 4, 18)
+            painter.drawLine(4, 18, 10, 15)
+            painter.drawLine(6, 8, 14, 8)
+        elif self.page == 4:
+            painter.drawRoundedRect(QRectF(3, 2, 14, 16), 2, 2)
+            for y, width in ((6, 13), (10, 13), (14, 10)):
+                painter.drawLine(7, y, width, y)
+        else:
+            painter.drawLine(1, 10, 5, 10)
+            painter.drawLine(5, 10, 8, 3)
+            painter.drawLine(8, 3, 12, 17)
+            painter.drawLine(12, 17, 15, 10)
+            painter.drawLine(15, 10, 19, 10)
 
 
 class QtCursor:
@@ -185,6 +228,7 @@ class SidebarWidget(QWidget):
     ) -> None:
         super().__init__()
         self.setObjectName("sidebar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self._collapsed = False
         self._footer_visible = footer_visible
         self._expanded_width = self._clamp_width(expanded_width)
@@ -208,15 +252,23 @@ class SidebarWidget(QWidget):
         self.collection_count.setMinimumSize(24, 22)
         self.collection_count.setToolTip("知识集合总数")
         self.toggle = QToolButton()
-        self.toggle.setText("‹")
+        self.toggle.setObjectName("sidebarToggle")
+        self.toggle.setFixedSize(32, 30)
+        self.toggle.setArrowType(Qt.ArrowType.LeftArrow)
         self.toggle.setToolTip("折叠导航")
         self.toggle.setAccessibleName("折叠导航栏")
         self.toggle.clicked.connect(self.toggle_collapsed)
+        self._compact_menu = QMenu(self)
+        self.compact_navigation = False
+        self.collection_caption = QLabel("知识集合")
+        self.collection_caption.setProperty("muted", True)
+        top.addWidget(self.collection_caption)
         top.addWidget(self.collection_count)
         top.addStretch()
         top.addWidget(self.toggle)
         layout.addLayout(top)
-        self.collection = QLabel("未选择集合")
+        self.collection = QLabel("未选择集合", self)
+        self.collection.setTextFormat(Qt.TextFormat.PlainText)
         self.collection.setProperty("muted", True)
         self.collection.hide()
         layout.addSpacing(8)
@@ -262,6 +314,11 @@ class SidebarWidget(QWidget):
         self.width_animation.setDuration(190)
         self.width_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.select_page(0)
+        for button in self.buttons:
+            action = self._compact_menu.addAction(button.label)
+            action.triggered.connect(lambda _=False, page=button.page: self.select_page(page))
+        self._compact_menu.addSeparator()
+        self._compact_menu.addAction("模型设置").triggered.connect(lambda: self.select_page(6))
         if collapsed:
             self.set_collapsed(True)
 
@@ -302,6 +359,10 @@ class SidebarWidget(QWidget):
             self.hover_animation.start()
 
     def toggle_collapsed(self) -> None:
+        # An expanded sidebar would push the compact workbench off screen.
+        if self._collapsed and self.compact_navigation:
+            self._compact_menu.popup(self.toggle.mapToGlobal(self.toggle.rect().topRight()))
+            return
         collapsed = not self._collapsed
         self.set_collapsed(collapsed)
         self.user_collapsed_changed.emit(collapsed)
@@ -314,8 +375,11 @@ class SidebarWidget(QWidget):
         target = 68 if collapsed else self._expanded_width
         self.profile_button.set_collapsed(collapsed)
         self.collection_count.setVisible(not collapsed)
+        self.collection_caption.setVisible(not collapsed)
         self.resize_handle.setVisible(not collapsed)
-        self.toggle.setText("›" if collapsed else "‹")
+        self.toggle.setArrowType(Qt.ArrowType.RightArrow if collapsed else Qt.ArrowType.LeftArrow)
+        self.toggle.setToolTip("展开导航" if collapsed else "折叠导航")
+        self.toggle.setAccessibleName("展开导航栏" if collapsed else "折叠导航栏")
         for label in self.group_labels:
             label.setVisible(not collapsed)
         for button in self.buttons:
@@ -426,12 +490,15 @@ class TopBar(QWidget):
     def __init__(self, theme_manager: ThemeManager) -> None:
         super().__init__()
         self.setObjectName("topBar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 8, 10, 8)
-        self.title = QLabel("概览")
-        self.title.setStyleSheet("font-size: 18px; font-weight: 650;")
+        self.title = QLabel("当前集合")
+        self.title.setProperty("muted", True)
         self.collection = QLabel("未选择集合")
-        self.collection.setProperty("muted", True)
+        self.collection.setTextFormat(Qt.TextFormat.PlainText)
+        self.collection.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.collection.setProperty("resultTitle", True)
         self.task_status = QLabel("后台空闲")
         self.task_status.setProperty("muted", True)
         from ragdb.desktop.theme_switcher import ThemeSwitcher
@@ -443,14 +510,14 @@ class TopBar(QWidget):
         self.detail_button.setAccessibleName("显示或隐藏详情面板")
         self.detail_button.clicked.connect(self.detail_toggled)
         layout.addWidget(self.title)
-        layout.addWidget(self.collection)
-        layout.addStretch()
+        layout.addWidget(self.collection, 1)
         layout.addWidget(self.task_status)
         layout.addWidget(self.theme)
         layout.addWidget(self.detail_button)
 
     def set_page(self, title: str) -> None:
-        self.title.setText(title)
+        self.setAccessibleName(f"{title}工具栏")
 
     def set_collection(self, _collection_id, name: str, _generation: int) -> None:
         self.collection.setText(name)
+        self.collection.setToolTip(escape(name))

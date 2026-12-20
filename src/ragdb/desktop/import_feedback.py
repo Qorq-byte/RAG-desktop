@@ -1,7 +1,7 @@
 """Readable import status shared by collection feedback and task history."""
 
 from ragdb.application.ingestion import DirectoryIngestionResult
-from ragdb.domain.enums import TaskItemStatus
+from ragdb.domain.enums import SourceStatus, SourceType, TaskItemStatus
 
 
 TASK_LABELS = {
@@ -9,9 +9,29 @@ TASK_LABELS = {
     "partial": "部分失败", "failed": "失败", "cancelled": "已取消",
 }
 IMPORT_LABELS = {
-    "file": "文件导入", "directory": "目录导入", "text": "文本导入",
+    "file": "文件导入", "files": "多文件导入", "directory": "目录导入", "text": "文本导入",
+    "reindex": "重新索引",
     "web": "网页导入", "repository": "GitHub 仓库导入",
 }
+
+
+def source_type_label(source) -> str:
+    if source.metadata.get("repository_url"):
+        return "GitHub"
+    return {
+        SourceType.PDF: "PDF", SourceType.MARKDOWN: "Markdown", SourceType.TEXT: "文本",
+        SourceType.WORD: "Word", SourceType.POWERPOINT: "幻灯片", SourceType.CODE: "代码",
+        SourceType.WEB: "网页", SourceType.GITHUB_REPOSITORY: "GitHub", SourceType.MANUAL_TEXT: "手动文本",
+    }[source.source_type]
+
+
+def source_status_label(source) -> str:
+    if source.status == SourceStatus.READY and source.error_message:
+        return "沿用旧版"
+    return {
+        SourceStatus.PENDING: "等待中", SourceStatus.PROCESSING: "处理中", SourceStatus.READY: "已索引",
+        SourceStatus.OCR_REQUIRED: "需要 OCR", SourceStatus.FAILED: "失败", SourceStatus.DELETED: "已删除",
+    }[source.status]
 
 
 def format_counts(counts) -> str:

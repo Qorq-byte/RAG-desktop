@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import JsonValue
 
+from ragdb.application.metadata import validate_search_filters
+from ragdb.application.vectors import validate_vectors
 from ragdb.domain.enums import RetrievalRoute
 from ragdb.domain.errors import IndexConfigurationChangedError, StorageError
 from ragdb.domain.models import RetrievedChunk, SearchHit, SearchScores, Source
@@ -62,14 +64,25 @@ class SearchService:
         query = query.strip()
         if not query:
             return []
+        validate_search_filters(filters)
         if self.ensure_current:
             self.ensure_current()
-        sources = self._active_sources(collection_id)
+        sources = self._active_sources(collection_id, filters)
+        if not sources:
+            if on_trace is not None:
+                empty = {"vector": (), "keyword": (), "fusion": ()}
+                elapsed = {"embedding": 0.0, "vector": 0.0, "keyword": 0.0, "fusion": 0.0}
+                if self.reranker is not None:
+                    empty.update(rerank_input=(), rerank=())
+                    elapsed["rerank"] = 0.0
+                on_trace(RetrievalTrace(sources, empty, elapsed))
+            return []
         started = perf_counter()
         embeddings = self.embedding_provider.embed_texts([query])
         elapsed = {"embedding": (perf_counter() - started) * 1000, "vector": 0.0, "keyword": 0.0}
         if len(embeddings) != 1:
             raise RuntimeError("嵌入模型必须为单条查询返回一个向量")
+        validate_vectors(embeddings, 1)
         for _ in range(3):
             started = perf_counter()
             vectors = self._current_candidates(collection_id, sources, self.vector_top_k,
@@ -79,7 +92,7 @@ class SearchService:
             keywords = self._current_candidates(collection_id, sources, self.keyword_top_k,
                 lambda limit: self.keyword_index.search(collection_id, query, limit, filters))
             elapsed["keyword"] += (perf_counter() - started) * 1000
-            current = self._active_sources(collection_id)
+            current = self._active_sources(collection_id, filters)
             if sources == current:
                 break
             sources = current
@@ -95,12 +108,15 @@ class SearchService:
             ranked = self.reranker.rerank(query, candidates, self.result_top_k)
             elapsed["rerank"] = (perf_counter() - started) * 1000
             stages.update(rerank_input=candidates, rerank=ranked)
+            if self._active_sources(collection_id, filters) != sources:
+                raise StorageError("重排序期间资料索引已更新，请重新检索。")
         else:
             ranked = fused[: self.result_top_k]
             if self.reranker is not None:
                 stages.update(rerank_input=(), rerank=())
         vector_scores = {item.chunk.id: item.score for item in vectors}
         keyword_scores = {item.chunk.id: item.score for item in keywords}
+        fusion_scores = {item.chunk.id: item.score for item in fused}
         hits: list[SearchHit] = []
         for rank, item in enumerate(ranked, start=1):
             source = sources[item.chunk.source_id]
@@ -112,7 +128,12 @@ class SearchService:
                 source_title=source.title, source_uri=source.uri, text=item.chunk.text,
                 source_generation=item.chunk.generation,
                 position=item.chunk.position, routes=routes,
-                scores=SearchScores(semantic=vector_scores.get(item.chunk.id), keyword=keyword_scores.get(item.chunk.id), fusion=item.score),
+                scores=SearchScores(
+                    semantic=vector_scores.get(item.chunk.id),
+                    keyword=keyword_scores.get(item.chunk.id),
+                    fusion=fusion_scores[item.chunk.id],
+                    rerank=item.score if self.reranker is not None else None,
+                ),
                 metadata=item.chunk.metadata,
             ))
         if self.ensure_current:
@@ -127,14 +148,27 @@ class SearchService:
         )
         return hits
 
-    def _active_sources(self, collection_id: UUID) -> dict[UUID, Source]:
+    def _active_sources(
+        self, collection_id: UUID, filters: Mapping[str, JsonValue] | None = None,
+    ) -> dict[UUID, Source]:
         sources = {source.id: source for source in self.source_repository.list_for_collection(collection_id)
-                   if source.current_generation > 0}
+                   if source.current_generation > 0 and source.collection_id == collection_id}
         if not sources:
             return sources
         profile = (self.embedding_provider.provider_name, self.embedding_provider.model_name)
         if any((source.embedding_provider, source.embedding_model) != profile for source in sources.values()):
             raise IndexConfigurationChangedError(collection_id)
+        if filters:
+            # Recheck source-level restrictions before embedding and on each
+            # snapshot. Chunk metadata is filtered by both indexes before top K.
+            sources = {
+                source_id: source for source_id, source in sources.items()
+                if ("source_id" not in filters or filters["source_id"] == str(source_id))
+                and ("collection_id" not in filters or filters["collection_id"] == str(collection_id))
+                and ("source_type" not in filters or filters["source_type"] == source.source_type)
+                and ("generation" not in filters or filters["generation"] == source.current_generation)
+                and ("source_content_hash" not in filters or filters["source_content_hash"] == source.content_hash)
+            }
         return sources
 
     def _current_candidates(

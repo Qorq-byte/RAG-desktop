@@ -1,32 +1,14 @@
 """Record real Qt widgets with synthetic data, offline vectors and scripted chat.
 
-Run from the repository: uv run python scripts/record_demo.py
+Run from the repository: uv run --no-sync python scripts/record_demo.py --output-dir .audit-work/demo
 Requires ffmpeg on PATH. No desktop capture, user configuration or API calls.
 """
+import argparse
 import os
 import subprocess
 import tempfile
 import time
 from pathlib import Path
-
-os.environ["QT_QPA_PLATFORM"] = "offscreen"
-os.environ["ANONYMIZED_TELEMETRY"] = "False"
-for key in list(os.environ):
-    if key.startswith("RAGDB_"):
-        del os.environ[key]
-
-from PySide6.QtCore import QSettings, QThreadPool, Qt
-from PySide6.QtGui import QImage, QPainter, QColor, QFont, QFontDatabase
-from PySide6.QtWidgets import QApplication, QTabWidget
-from ragdb.config import AppSettings, AuthSettings
-from ragdb.runtime import ApplicationRuntime
-import ragdb.runtime as runtime_module
-from ragdb.infrastructure.database import SQLiteDatabase
-from ragdb.application.evaluation import OfflineEmbedding
-from ragdb.desktop.theme import ThemeManager, ThemeMode
-from ragdb.desktop.welcome import WelcomePage
-from ragdb.desktop.auth_page import AuthPage
-from ragdb.desktop.window import MainWindow
 
 
 class DemoChat:
@@ -49,15 +31,48 @@ class DemoChat:
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, help="Record in a new directory, preserving existing demo media.")
+    options = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    media = root / "docs" / "media"
-    media.mkdir(parents=True, exist_ok=True)
-    review = root / ".data" / "readme-media-check"
+    if options.output_dir is not None:
+        media = options.output_dir.resolve()
+        if media.exists():
+            parser.error("Please choose a new output directory.")
+        media.mkdir(parents=True)
+        review = media / "review"
+    else:
+        media = root / "docs" / "media"
+        media.mkdir(parents=True, exist_ok=True)
+        review = root / ".data" / "readme-media-check"
     review.mkdir(parents=True, exist_ok=True)
+
+    # Keep imports side-effect free and configure Qt before creating the application.
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    os.environ["ANONYMIZED_TELEMETRY"] = "False"
+    os.environ["PYTHON_KEYRING_BACKEND"] = "keyring.backends.null.Keyring"
+    for key in list(os.environ):
+        if key.startswith("RAGDB_"):
+            del os.environ[key]
+
+    from PySide6.QtCore import QSettings, QThreadPool, Qt
+    from PySide6.QtGui import QImage, QPainter, QColor, QFont, QFontDatabase
+    from PySide6.QtWidgets import QApplication, QTabWidget
+    from ragdb.config import AppSettings, AuthSettings
+    from ragdb.runtime import ApplicationRuntime
+    import ragdb.runtime as runtime_module
+    from ragdb.infrastructure.database import SQLiteDatabase
+    from ragdb.application.evaluation import OfflineEmbedding
+    from ragdb.desktop.theme import ThemeManager, ThemeMode
+    from ragdb.desktop.welcome import WelcomePage
+    from ragdb.desktop.auth_page import AuthPage
+    from ragdb.desktop.window import MainWindow
+
     # A fresh directory prevents accidental access to the real library or .env.
     with tempfile.TemporaryDirectory(prefix="ragdb-public-demo-", dir=review,
                                      ignore_cleanup_errors=True) as directory:
         sandbox = Path(directory)
+        original_directory = Path.cwd()
         os.chdir(sandbox)
         settings = AppSettings(_env_file=None, storage={"data_dir": sandbox / "data"})
         database = SQLiteDatabase(settings.storage.data_dir / "ragdb.sqlite3")
@@ -100,7 +115,7 @@ def main():
             "-video_size", "1280x880", "-framerate", "12", "-i", "-", "-an",
             "-c:v", "libx264", "-preset", "fast", "-crf", "24", "-pix_fmt", "yuv420p",
             "-movflags", "+faststart", "-map_metadata", "-1", str(media / "ragdb-tour.mp4")
-        ], stdin=subprocess.PIPE)
+        ], stdin=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         done = set()
         caption = "01 / 启动欢迎页：图片聚合，向下滚动探索"
         collection = None
@@ -205,7 +220,7 @@ def main():
                 auth_page.close()
             welcome.close()
             app.processEvents()
-            os.chdir(root)
+            os.chdir(original_directory)
         assert result == 0
         assert {"register", "login", "overview", "model"} <= done
         print("PASS: recorded 75 seconds; account screen, import, search, chat and navigation verified")

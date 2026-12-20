@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QThreadPool
+from PySide6.QtCore import QThreadPool, Qt, Slot
 from PySide6.QtWidgets import QFileDialog, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ragdb.application.backup import BackupService
@@ -14,6 +14,7 @@ class BackupWidget(QWidget):
         super().__init__()
         self.runtime = runtime
         self._task = None
+        self._message = None
         layout = QVBoxLayout(self)
         description = QLabel("备份全部集合、已入库正文、向量、对话、学习产物和配置。密钥和库外原文件不包含。恢复到新目录，不覆盖当前库。")
         description.setWordWrap(True)
@@ -25,6 +26,10 @@ class BackupWidget(QWidget):
         for button in self.buttons:
             layout.addWidget(button)
         self.feedback = QLabel("请选择操作。恢复后可使用生成的配置启动知识库。")
+        self.feedback.setTextFormat(Qt.TextFormat.PlainText)
+        self.feedback.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard
+        )
         self.feedback.setWordWrap(True)
         layout.addWidget(self.feedback)
         layout.addStretch()
@@ -44,13 +49,24 @@ class BackupWidget(QWidget):
         self.feedback.setText("正在处理，请等待完成…")
         task = BackgroundTask(None, function)
         self._task = task
-        task.signals.succeeded.connect(lambda _token, result: self.feedback.setText(message(result)))
-        task.signals.failed.connect(lambda _token, error: self.feedback.setText(f"操作失败：{error}"))
+        self._message = message
+        task.signals.succeeded.connect(self._succeeded)
+        task.signals.failed.connect(self._failed)
         task.signals.finished.connect(self._finished)
         QThreadPool.globalInstance().start(task)
 
+    @Slot(object, object)
+    def _succeeded(self, _token, result):
+        self.feedback.setText(self._message(result))
+
+    @Slot(object, str)
+    def _failed(self, _token, error):
+        self.feedback.setText(f"操作失败：{error}")
+
+    @Slot(object)
     def _finished(self, _token):
         self._task = None
+        self._message = None
         for button in self.buttons:
             button.setEnabled(True)
 
@@ -67,6 +83,12 @@ class BackupWidget(QWidget):
                       lambda result: f"校验通过，共 {result['collections']} 个向量集合。")
 
     def restore_backup(self):
+        session = getattr(self.window(), "session", None)
+        if session is None:
+            self.feedback.setText("请登录后再恢复备份。")
+            return
+        user_id = session.user_id
+        auth = self.runtime.settings.auth
         archive, _ = QFileDialog.getOpenFileName(self, "选择备份", "", "ZIP (*.zip)")
         if not archive:
             return
@@ -74,6 +96,12 @@ class BackupWidget(QWidget):
         if parent:
             from PySide6.QtWidgets import QInputDialog
             name, accepted = QInputDialog.getText(self, "新目录名称", "输入尚不存在的目录名：", text="ragdb-restored")
-            if accepted and name and Path(name).name == name and not any(c in name for c in "/\\:"):
-                self._run(lambda: BackupService.restore(Path(archive), Path(parent) / name),
-                          lambda result: f"恢复完成，当前库未变。\n配置：{result}\n启动：ragdb-gui --config \"{result}\"")
+            if not accepted:
+                return
+            if (not name.strip() or name.endswith((" ", ".")) or Path(name).name != name
+                    or any(c in name for c in "/\\:")):
+                self.feedback.setText("请输入有效的新目录名称，不要包含路径。")
+                return
+            self._run(lambda: BackupService.restore(Path(archive), Path(parent) / name, user_id=user_id, auth=auth),
+                      lambda result: f"恢复完成，当前库未变。请使用当前账号打开恢复的知识库。\n"
+                                     f"配置：{result}\n启动：ragdb-gui --config \"{result}\"")

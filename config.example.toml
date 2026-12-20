@@ -13,7 +13,7 @@ sqlite_filename = "ragdb.sqlite3"
 chroma_directory = "chroma"
 
 [embedding]
-# 已有索引换嵌入模型时，请在桌面端“系统 → 模型设置”执行“重建并切换”。
+# 已有索引换嵌入模型时，请在桌面端“个人账号 → 模型”执行“重建并切换”。
 # 可选 provider = "ollama"，使用已安装的 Ollama 嵌入模型；旧索引仍须重建并切换。
 provider = "local"
 local_model = "BAAI/bge-small-zh-v1.5"
@@ -52,7 +52,8 @@ batch_size = 4
 
 [ocr]
 enabled = false
-executable_path = "D:/Dinstall/Tesseract-OCR/tesseract.exe"
+# 启用前请安装 Tesseract 及所需语言包，并按本机路径取消下一行的注释。
+# executable_path = "C:/Program Files/Tesseract-OCR/tesseract.exe"
 languages = "chi_sim+eng"
 dpi = 200
 

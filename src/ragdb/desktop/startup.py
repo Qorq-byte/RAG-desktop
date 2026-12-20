@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QMainWindow
 from ragdb.desktop.theme import ThemeManager
 from ragdb.desktop.welcome import WelcomePage
 from ragdb.desktop.workers import BackgroundTask
+from ragdb.logging import close_file_handlers
 
 
 STARTUP_ERROR = "无法打开知识库。请检查配置文件、数据目录权限和系统凭据后重试。"
@@ -72,6 +73,7 @@ class WelcomeWindow(QMainWindow):
             return
         if self.on_authenticated is not None:
             self.on_authenticated(session)
+        self.auth_page.setEnabled(False)
         self._start()
 
     @property
@@ -106,7 +108,7 @@ class WelcomeWindow(QMainWindow):
     def _finished(self, _token) -> None:
         self._task = None
         if not self._result_received:
-            (self.auth_page or self.page).show_error(STARTUP_ERROR)
+            self._show_failure()
             return
         runtime, self._pending_runtime = self._pending_runtime, None
         workbench = None
@@ -121,16 +123,24 @@ class WelcomeWindow(QMainWindow):
             if workbench is not None:
                 workbench.close()
                 workbench.deleteLater()
-            (self.auth_page or self.page).show_error(STARTUP_ERROR)
+            elif hasattr(runtime, "close"):
+                runtime.close()
+            close_file_handlers()
+            self._show_failure()
             return
         # Keep the new top-level window alive and show it before closing the last
         # visible welcome window, so Qt does not quit during the handoff.
         self.workbench = workbench
         self.close()
 
+    def _show_failure(self) -> None:
+        page = self.auth_page or self.page
+        page.setEnabled(True)
+        page.show_error(STARTUP_ERROR)
+
     def closeEvent(self, event) -> None:
-        if self.busy:
-            (self.auth_page or self.page).show_error("正在打开工作台，请等待完成后关闭。")
+        if self.busy or getattr(self.auth_page, "busy", False):
+            (self.auth_page or self.page).show_error("正在处理请求，请等待完成后关闭。")
             event.ignore()
             return
         super().closeEvent(event)

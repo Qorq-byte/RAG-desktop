@@ -2,7 +2,7 @@
 
 from enum import IntEnum
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+import time
 from typing import Annotated
 from uuid import UUID
 
@@ -10,43 +10,37 @@ import typer
 
 from ragdb import __version__
 from ragdb.application.collections import CollectionService
-from ragdb.application.ingestion import IngestionResult, LocalIngestionService, iter_supported_files
+from ragdb.application.ingestion import (
+    IGNORED_DIRECTORIES, IngestionResult, LocalIngestionService, source_type_for_path,
+)
 from ragdb.application.metadata import build_ingestion_metadata, build_search_filters
 from ragdb.application.sources import SourceService
 from ragdb.application.search import SearchService
 from ragdb.application.generation import GenerationService, NO_EVIDENCE_ARTIFACT
-from ragdb.config import load_settings
+from ragdb.application.evidence import EvidencePolicy
+from ragdb.application.resources import managed_adapter
+from ragdb.backup_cli import app as backup_app
+from ragdb.evaluation_cli import app as evaluation_app
+from ragdb.config import AppSettings, load_settings
 from ragdb.auth import AuthError, AuthService, account_settings
-from ragdb.diagnostics import DiagnosticStatus, has_failures, run_diagnostics
+from ragdb.diagnostics import DiagnosticStatus, configuration_error, has_failures, run_diagnostics
 from ragdb.domain.errors import ConflictError, NotFoundError, RagdbError, StorageError
-from ragdb.infrastructure.chunking import StructuredChunker
-from ragdb.infrastructure.embeddings import create_embedding_provider
-from ragdb.infrastructure.retrieval import CrossEncoderReranker
 from ragdb.infrastructure.database import (
-    SQLiteChunkRepository,
     SQLiteCollectionRepository,
     SQLiteConversationRepository,
     SQLiteArtifactRepository,
     SQLiteDatabase,
-    SQLiteGenerationRepository,
     SQLiteOperationLogRepository,
-    SQLiteKeywordIndex,
-    SQLiteSourceRepository,
     SQLiteTaskRepository,
 )
 from ragdb.domain.models import OperationLog
-from ragdb.domain.enums import ArtifactType, MessageRole
-from ragdb.logging import configure_logging
-from ragdb.infrastructure.parsers import ParserRegistry
-from ragdb.infrastructure.parsers.ocr import TesseractOcr
-from ragdb.infrastructure.vectorstore import ChromaVectorStore
-from ragdb.infrastructure.web import WebCrawler
-from ragdb.infrastructure.github import PublicGitHubImporter
+from ragdb.domain.enums import ArtifactType, MessageRole, TaskItemStatus
+from ragdb.logging import close_file_handlers, configure_logging
+from ragdb.infrastructure.parsers._common import source_path
 from ragdb.infrastructure.watcher import DebouncedPathEvents, start_observer
 from ragdb.infrastructure.chat import create_chat_model
 from ragdb.runtime import ApplicationRuntime
 from ragdb.presentation import format_citation, format_source_position
-import time
 
 
 class ExitCode(IntEnum):
@@ -88,9 +82,7 @@ app.add_typer(generate_app, name="generate")
 app.add_typer(artifact_app, name="artifact")
 app.add_typer(index_app, name="index")
 app.add_typer(auth_app, name="auth")
-from ragdb.backup_cli import app as backup_app
 app.add_typer(backup_app, name="backup")
-from ragdb.evaluation_cli import app as evaluation_app
 app.add_typer(evaluation_app, name="evaluate")
 
 
@@ -173,12 +165,16 @@ def _application_runtime(ctx: typer.Context) -> ApplicationRuntime:
         sensitive_values.append(settings.embedding.cloud_api_key.get_secret_value())
     if settings.chat.cloud_api_key is not None:
         sensitive_values.append(settings.chat.cloud_api_key.get_secret_value())
-    configure_logging(settings.log_level, settings.storage.data_dir / "logs" / "ragdb.log", sensitive_values)
-    database = SQLiteDatabase(
-        settings.storage.data_dir / settings.storage.sqlite_filename
-    )
-    database.initialize()
-    runtime = ApplicationRuntime(settings, database)
+    try:
+        configure_logging(settings.log_level, settings.storage.data_dir / "logs" / "ragdb.log", sensitive_values)
+        root.call_on_close(close_file_handlers)
+        database = SQLiteDatabase(settings.storage.data_dir / settings.storage.sqlite_filename)
+        database.initialize()
+        runtime = ApplicationRuntime(settings, database, root.obj["config_path"])
+    except RagdbError as error:
+        _exit_for_error(error)
+    except Exception:
+        _exit_for_error(StorageError("打开知识库失败，请检查数据目录权限、数据库版本和系统凭据库。"))
     root.obj["application_runtime"] = runtime
     root.call_on_close(runtime.close)
     return runtime
@@ -202,12 +198,6 @@ def _local_ingestion_service(ctx: typer.Context) -> tuple[LocalIngestionService,
 def _source_service(ctx: typer.Context) -> tuple[SourceService, SQLiteCollectionRepository]:
     runtime = _application_runtime(ctx)
     return runtime.source_service(), runtime.collections
-
-
-def _ocr(settings):
-    if not settings.ocr.enabled or settings.ocr.executable_path is None:
-        return None
-    return TesseractOcr(settings.ocr.executable_path, settings.ocr.languages, settings.ocr.dpi)
 
 
 def _search_service(ctx: typer.Context) -> tuple[SearchService, SQLiteCollectionRepository]:
@@ -271,7 +261,15 @@ def main(
     ctx.obj.update(config_path=config, verbose=verbose)
     if ctx.invoked_subcommand in ("auth", "version", "doctor", "evaluate"):
         return
-    _require_verified_account(ctx, load_settings(config_path=config))
+    _require_verified_account(ctx, _cli_settings(config))
+
+
+def _cli_settings(path: Path) -> AppSettings:
+    try:
+        return load_settings(config_path=path)
+    except Exception as error:
+        typer.echo(configuration_error(error), err=True)
+        raise typer.Exit(ExitCode.USAGE_ERROR) from error
 
 
 def _require_verified_account(ctx: typer.Context, settings):
@@ -290,7 +288,7 @@ def _require_verified_account(ctx: typer.Context, settings):
 
 
 def _auth_service(ctx: typer.Context) -> AuthService:
-    settings = load_settings(config_path=ctx.find_root().obj["config_path"])
+    settings = _cli_settings(ctx.find_root().obj["config_path"])
     return AuthService(settings.auth)
 
 
@@ -400,7 +398,6 @@ def version() -> None:
 def init_project(ctx: typer.Context) -> None:
     """初始化本地知识库数据目录。"""
     root = ctx.find_root()
-    config_path = root.obj.get("config_path", Path("config.toml"))
     settings = root.obj["settings"]
     was_initialized = settings.storage.data_dir.exists()
     _, database = _runtime(ctx)
@@ -530,7 +527,12 @@ def ingest_directory(
     try:
         service, collections = _local_ingestion_service(ctx)
         completed = 0
-        total = len(iter_supported_files(path))
+        total = 0
+
+        def track_total(event) -> None:
+            nonlocal total
+            total = event.total or 0
+
         def report_progress(item: IngestionResult) -> None:
             nonlocal completed
             completed += 1
@@ -539,7 +541,7 @@ def ingest_directory(
         result = service.ingest_directory(
             _require_collection(collections, collection), path,
             build_ingestion_metadata(tags=tuple(tag), course=course, author=author, source_date=source_date),
-            on_item=report_progress,
+            on_item=report_progress, on_progress=track_total,
         )
     except RagdbError as error:
         _exit_for_error(error)
@@ -585,17 +587,9 @@ def crawl(
     """抓取网页并导入集合。"""
 
     try:
-        service, collections = _local_ingestion_service(ctx)
-        target = _require_collection(collections, collection)
-        settings, _ = _runtime(ctx)
-        crawler = WebCrawler(settings.crawl)
-        try:
-            pages = crawler.crawl(url)
-        finally:
-            crawler.close()
-        for page in pages:
-            _print_ingestion_result(service.ingest_web_page(target, page.url, page.title, page.text))
-        typer.echo(f"抓取完成：已处理 {len(pages)} 个页面")
+        runtime = _application_runtime(ctx)
+        target = _require_collection(runtime.collections, collection)
+        _print_remote_results(runtime.ingest_web(target, url), "抓取完成", "页面")
     except RagdbError as error:
         _exit_for_error(error)
 
@@ -609,20 +603,41 @@ def import_repository(
     """导入公开 GitHub 仓库。"""
 
     try:
-        service, collections = _local_ingestion_service(ctx)
-        settings, _ = _runtime(ctx)
-        target = _require_collection(collections, collection)
-        importer = PublicGitHubImporter(
-            settings.storage.data_dir / "cache" / "repos", service.max_file_size_bytes
-        )
-        _, files = importer.clone_and_list(url)
-        for item in files:
-            _print_ingestion_result(service.ingest_file(target, item.path, {
-                "repository_url": item.repository_url, "repository_path": item.relative_path,
-            }))
-        typer.echo(f"仓库导入完成：已处理 {len(files)} 个文件")
+        runtime = _application_runtime(ctx)
+        target = _require_collection(runtime.collections, collection)
+        _print_remote_results(runtime.ingest_repository(target, url), "仓库导入完成", "文件")
     except RagdbError as error:
         _exit_for_error(error)
+
+
+def _print_remote_results(results, label: str, unit: str) -> None:
+    for item in results:
+        _print_ingestion_result(item)
+    failed = sum(item.status == TaskItemStatus.FAILED for item in results)
+    typer.echo(f"{label}：已处理 {len(results)} 个{unit}，失败 {failed} 个。")
+    if failed:
+        raise typer.Exit(ExitCode.STORAGE_ERROR)
+
+
+def _sync_watch_event(service, target, root: Path, path: Path, operation: str) -> None:
+    if not path.is_relative_to(root) or source_type_for_path(path) is None:
+        return
+    if any(part.startswith(".") or part in IGNORED_DIRECTORIES for part in path.relative_to(root).parts):
+        return
+    try:
+        if path.is_symlink() or not path.resolve().is_relative_to(root):
+            return
+        if operation == "upsert" and path.is_file():
+            existing = service.source_repository.get_by_uri(target.id, path.as_uri())
+            _print_ingestion_result(service.ingest_file(target, path, existing.metadata if existing else None))
+        elif operation == "delete" and not path.exists():
+            source = service.source_repository.get_by_uri(target.id, path.as_uri())
+            if source is not None:
+                SourceService(service.source_repository, service.vector_store,
+                              operation_gate=service.operation_gate).delete(source.id)
+                typer.echo(f"已删除资料：{path}")
+    except (OSError, RagdbError) as error:
+        typer.echo(f"同步失败，继续监听：{path.name} · {error}", err=True)
 
 
 @watch_app.command("start")
@@ -638,25 +653,20 @@ def watch_start(
         target = _require_collection(collections, collection)
         if not path.is_dir():
             raise typer.BadParameter("监听目录不存在")
+        path = path.resolve()
         events = DebouncedPathEvents(0.5, time.monotonic)
         observer = start_observer(path, events)
         typer.echo(f"正在监听：{path.resolve()}（按 Ctrl+C 停止）")
         try:
             while True:
                 for event_path, operation in events.ready():
-                    if operation == "upsert" and event_path.exists():
-                        _print_ingestion_result(service.ingest_file(target, event_path))
-                    elif operation == "delete":
-                        source = service.source_repository.get_by_uri(target.id, event_path.resolve().as_uri())
-                        if source is not None:
-                            SourceService(service.source_repository, service.vector_store,
-                                          operation_gate=service.operation_gate).delete(source.id)
-                            typer.echo(f"已删除资料：{event_path}")
+                    _sync_watch_event(service, target, path, event_path, operation)
                 time.sleep(0.2)
         except KeyboardInterrupt:
             typer.echo("已停止监听。")
         finally:
-            observer.stop(); observer.join()
+            observer.stop()
+            observer.join()
     except RagdbError as error:
         _exit_for_error(error)
 
@@ -784,12 +794,15 @@ def _generate_artifact(ctx: typer.Context, artifact_type: ArtifactType, topic: s
     try:
         settings, database = _runtime(ctx)
         search_service, collections = _search_service(ctx)
-        chat_model = create_chat_model(settings.chat)
-        try:
-            service = GenerationService(search_service, chat_model, SQLiteArtifactRepository(database), evidence_limit=settings.chat.evidence_limit, evidence_character_budget=settings.chat.evidence_character_budget)
-            result = service.generate(_require_collection(collections, collection).id, artifact_type, topic, {"source_id": str(source_id)} if source_id else None)
-        finally:
-            chat_model.close()
+        target = _require_collection(collections, collection)
+        chat = settings.chat
+        with managed_adapter(create_chat_model(chat)) as model:
+            service = GenerationService(
+                search_service, model, SQLiteArtifactRepository(database),
+                evidence_limit=chat.evidence_limit, evidence_character_budget=chat.evidence_character_budget,
+                evidence_policy=EvidencePolicy.for_embedding(chat, search_service.embedding_provider),
+            )
+            result = service.generate(target.id, artifact_type, topic, {"source_id": str(source_id)} if source_id else None)
     except (RagdbError, RuntimeError, ValueError) as error:
         _exit_for_error(error)
     if result is None:
@@ -798,7 +811,7 @@ def _generate_artifact(ctx: typer.Context, artifact_type: ArtifactType, topic: s
     typer.echo(f"产物 ID：{result.id}")
     typer.echo(result.content)
     for item in SQLiteArtifactRepository(database).list_citations(result.id):
-        typer.echo(f"[{item.display_index}] {item.source_title}：{item.source_uri}")
+        typer.echo(format_citation(item))
 
 
 def _generation_command(kind: ArtifactType):
@@ -829,7 +842,7 @@ def artifact_show(ctx: typer.Context, artifact_id: Annotated[UUID, typer.Argumen
         _exit_for_error(NotFoundError("学习产物不存在于该知识集合"))
     typer.echo(item.content)
     for citation in repository.list_citations(item.id):
-        typer.echo(f"[{citation.display_index}] {citation.source_title}：{citation.source_uri}")
+        typer.echo(format_citation(citation))
 
 
 @artifact_app.command("delete")
@@ -990,35 +1003,39 @@ def reindex(
     ctx: typer.Context,
     collection: Annotated[str, typer.Option("--collection", "-c")],
 ) -> None:
-    """重建指定集合的索引。"""
+    """按当前切分配置重新解析集合中的本地文件，其他来源保持原样。"""
     try:
         service, collections = _local_ingestion_service(ctx)
-        service.allow_configuration_change = True
         target = _require_collection(collections, collection)
-        items = []
+        processed = failed = 0
         for source in service.source_repository.list_for_collection(target.id):
             if source.uri.startswith("file://"):
-                parsed = urlparse(source.uri)
-                source_path = Path(unquote(parsed.path.lstrip("/")))
                 try:
-                    items.append(service.ingest_file(target, source_path, source.metadata))
-                except RagdbError as error:
+                    item = service.ingest_file(target, source_path(source), source.metadata, force_reindex=True)
+                    _print_ingestion_result(item)
+                    processed += 1
+                except (OSError, RagdbError) as error:
+                    failed += 1
                     typer.echo(f"重建失败：{source.uri}；{error}", err=True)
-        for item in items:
-            _print_ingestion_result(item)
-        typer.echo(f"重建完成：已处理 {len(items)} 个本地资料")
-        _record_operation(ctx, "collection_reindexed", collection_id=target.id, details={"processed": len(items)})
+        typer.echo(f"重建完成：已处理 {processed} 个本地资料，失败 {failed} 个。")
+        _record_operation(ctx, "collection_reindexed", collection_id=target.id,
+                          details={"processed": processed, "failed": failed})
+        if failed:
+            raise typer.Exit(ExitCode.STORAGE_ERROR)
     except RagdbError as error:
         _exit_for_error(error)
 
 
 @app.command()
-def doctor(ctx: typer.Context) -> None:
+def doctor(
+    ctx: typer.Context,
+    quick: Annotated[bool, typer.Option("--quick", help="仅定位 Python 依赖，跳过耗时的实际导入。")] = False,
+) -> None:
     """检查配置与运行环境。"""
 
     root = ctx.find_root()
     config_path = root.obj.get("config_path", Path("config.toml"))
-    results = run_diagnostics(config_path)
+    results = run_diagnostics(config_path, quick=True) if quick else run_diagnostics(config_path)
     for result in results:
         typer.echo(f"[{result.status.value}] {result.name}：{result.detail}")
         if result.status is not DiagnosticStatus.PASS and result.remedy:

@@ -67,10 +67,14 @@ def test_overlay_does_not_intercept_clicks_or_change_focus(paint_ui):
 @pytest.mark.parametrize('state', ['disabled', 'hidden', 'reduce_motion', 'excluded'])
 def test_ineligible_buttons_do_not_animate(paint_ui, state):
     window, button, control = paint_ui
-    if state == 'disabled': button.setEnabled(False)
-    elif state == 'hidden': button.hide()
-    elif state == 'reduce_motion': control.set_reduce_motion(True)
-    else: button.setProperty('wetPaintDisabled', True)
+    if state == 'disabled':
+        button.setEnabled(False)
+    elif state == 'hidden':
+        button.hide()
+    elif state == 'reduce_motion':
+        control.set_reduce_motion(True)
+    else:
+        button.setProperty('wetPaintDisabled', True)
     move(window, QPoint(150, 80))
     assert not control.timer.isActive()
 

@@ -9,7 +9,7 @@ from uuid import UUID
 
 from pydantic import JsonValue
 
-from ragdb.application.metadata import date_bounds, filter_tags
+from ragdb.application.metadata import date_bounds, filter_tags, validate_search_filters
 from ragdb.domain.enums import RetrievalRoute
 from ragdb.domain.models import Chunk, RetrievedChunk
 from ragdb.infrastructure.database.repository import (
@@ -19,7 +19,19 @@ from ragdb.infrastructure.database.repository import (
 
 
 _QUERY_PARTS = re.compile(r"[A-Za-z0-9_]+|[\u3400-\u4dbf\u4e00-\u9fff]+")
+# A version or option must match as one ordered phrase, even on existing
+# indexes where the tokenizer has separated its punctuation into spaces.
+_MATCH_PARTS = re.compile(r"[A-Za-z0-9_]+(?:[.@-][A-Za-z0-9_]+)*|[\u3400-\u4dbf\u4e00-\u9fff]+")
 _QUESTION_WORDS = re.compile(r"请问|请帮我|能不能|有没有|是不是|怎么样|怎么办|为什么|是什么|有什么|如何|怎样|怎么|是否|应该|哪些|什么|能否|吗|呢")
+_SHORT_QUESTION = re.compile(
+    r"请问|什么是|是什么|是啥|是多少|(?:需要|要)?(?:多长时间|多久)|如何使用|怎么使用|怎么用"
+)
+_ENGLISH_QUESTION = re.compile(r"^\s*(?:how|what|where|when|why|which|can|does|do)\b", re.IGNORECASE)
+_FUNCTION_WORDS = frozenset(
+    "how what where when why which can could should would do does did is are was were will "
+    "i we you my our your it this that a an the of to about with for after before in on from "
+    "if and or mean means occur occurs".split()
+)
 _MAX_BIGRAMS = 32
 _MAX_EXTRA_CANDIDATES = 96
 
@@ -37,15 +49,62 @@ def normalize_for_fts(text: str) -> str:
 
 def build_match_query(query: str) -> str:
     expressions: list[str] = []
-    for match in _QUERY_PARTS.finditer(query.lower()):
+    for match in _MATCH_PARTS.finditer(query.lower()):
         value = match.group(0)
         normalized = value if value[0].isascii() else " ".join(value)
         expressions.append(f'"{normalized.replace(chr(34), chr(34) * 2)}"')
     return " AND ".join(expressions)
 
 
+def _short_question_match(query: str) -> str | None:
+    """Remove question framing while requiring every remaining term, including identifiers."""
+    core, removed = _SHORT_QUESTION.subn(" ", query)
+    if not removed:
+        return None
+    terms = _MATCH_PARTS.findall(core)
+    chinese = [term for term in terms if not term.isascii()]
+    if len(chinese) > 1:
+        return None
+    if chinese:
+        topic = chinese[0].removeprefix("的")
+        # Longer questions already have enough bigrams for the coverage test.
+        if len(topic) != 2 or _QUESTION_WORDS.fullmatch(topic):
+            return None
+        terms[terms.index(chinese[0])] = topic
+    elif not any(len(term) > 1 and not term.isdigit() for term in terms):
+        return None
+    return build_match_query(" ".join(terms))
+
+
+def _identifier_question_match(query: str) -> str | None:
+    """Require technical identifiers and, when given, some additional context."""
+    if not _ENGLISH_QUESTION.match(query):
+        return None
+    terms = _MATCH_PARTS.findall(query)
+    if not all(term.isascii() for term in terms):
+        return None
+    identifiers = []
+    context = []
+    for term in terms:
+        if term.lower() in _FUNCTION_WORDS:
+            continue
+        if "_" in term or any(char.isdigit() for char in term) or term.isupper():
+            identifiers.append(term)
+        else:
+            context.append(term)
+    if not identifiers or all(term.isdigit() for term in identifiers):
+        return None
+    match = build_match_query(" ".join(identifiers))
+    if context:
+        match += " AND (" + " OR ".join(build_match_query(term) for term in context) + ")"
+    return match
+
+
 def _relaxed_match(query: str) -> tuple[str, list[str], int] | None:
-    terms = _QUERY_PARTS.findall(query.lower())
+    compact = _short_question_match(query) or _identifier_question_match(query)
+    if compact:
+        return compact, [], 0
+    terms = _MATCH_PARTS.findall(query.lower())
     exact = [f'"{term}"' for term in dict.fromkeys(terms) if term.isascii()]
     bigrams = list(dict.fromkeys(
         f"{left} {right}"
@@ -76,20 +135,15 @@ class SQLiteKeywordIndex:
     def index_with_connection(self, connection: sqlite3.Connection, chunks: Sequence[Chunk]) -> None:
         if not chunks:
             return
-        chunk_ids = [chunk.id for chunk in chunks]
-        placeholders = ",".join("?" for _ in chunk_ids)
         connection.execute(
-            f"DELETE FROM chunks_fts WHERE chunk_id IN ({placeholders})",
-            chunk_ids,
+            "DELETE FROM chunks_fts WHERE chunk_id IN (SELECT value FROM json_each(?))",
+            (json.dumps([chunk.id for chunk in chunks]),),
         )
         source_titles = {
             row["id"]: row["title"]
             for row in connection.execute(
-                f"""
-                SELECT id, title FROM sources
-                WHERE id IN ({','.join('?' for _ in {str(c.source_id) for c in chunks})})
-                """,
-                list({str(chunk.source_id) for chunk in chunks}),
+                "SELECT id, title FROM sources WHERE id IN (SELECT value FROM json_each(?))",
+                (json.dumps(list({str(chunk.source_id) for chunk in chunks})),),
             ).fetchall()
         }
         connection.executemany(
@@ -122,6 +176,7 @@ class SQLiteKeywordIndex:
         limit: int,
         filters: Mapping[str, JsonValue] | None = None,
     ) -> Sequence[RetrievedChunk]:
+        validate_search_filters(filters)
         match_query = build_match_query(query)
         if not match_query or limit < 1:
             return []
@@ -130,8 +185,11 @@ class SQLiteKeywordIndex:
         parameters: list[object] = [str(collection_id)]
         if filters:
             supported_filters = {
+                "collection_id": "c.collection_id",
                 "source_id": "c.source_id",
+                "source_content_hash": "c.source_content_hash",
                 "generation": "c.generation",
+                "ordinal": "c.ordinal",
                 "source_type": "s.source_type",
             }
             for key, value in filters.items():
@@ -147,6 +205,14 @@ class SQLiteKeywordIndex:
                 elif key in {"course", "author"}:
                     conditions.append(f"json_extract(c.metadata_json, '$.{key}') = ?")
                     parameters.append(value)
+                elif key not in {"date_from", "date_to"}:
+                    # Chroma treats "metadata.<name>" as a literal custom key,
+                    # including reserved names. Bind keys rather than JSON paths.
+                    conditions.append(
+                        "EXISTS (SELECT 1 FROM json_each(c.metadata_json) AS meta "
+                        "WHERE meta.key = ? AND meta.type = json_type(?) AND meta.value = ?)"
+                    )
+                    parameters.extend((key.removeprefix("metadata."), json.dumps(value), value))
             start, end = date_bounds(filters)
             if start or end:
                 date_field = "json_extract(c.metadata_json, '$.date')"
@@ -163,18 +229,21 @@ class SQLiteKeywordIndex:
             if self.match_mode == "layered" and len(rows) < limit and (relaxed := _relaxed_match(query)):
                 match, bigrams, minimum = relaxed
                 remaining = limit - len(rows)
+                extra = min(remaining * 4, _MAX_EXTRA_CANDIDATES) if bigrams else 0
                 candidates = self._ranked_rows(
                     connection, match, [*conditions, "c.id NOT IN (SELECT value FROM json_each(?))"],
                     [*parameters, json.dumps([row["id"] for row in rows])],
-                    remaining + min(remaining * 4, _MAX_EXTRA_CANDIDATES), include_search_text=True,
+                    remaining + extra, include_search_text=bool(bigrams),
                 )
                 probes = [f" {pair} " for pair in bigrams]
                 for row in candidates:
-                    text = f" {row['matched_text']} "
-                    if sum(probe in text for probe in probes) >= minimum:
-                        rows.append(row)
-                        if len(rows) == limit:
-                            break
+                    if probes:
+                        text = f" {row['matched_text']} "
+                        if sum(probe in text for probe in probes) < minimum:
+                            continue
+                    rows.append(row)
+                    if len(rows) == limit:
+                        break
         return [
             RetrievedChunk(
                 chunk=_chunk_from_row(row),

@@ -102,7 +102,8 @@ def test_navigation_counts_follow_collections_and_learning_artifacts() -> None:
     assert badge.isVisible()
 
     records = [SimpleNamespace(artifact_type=SimpleNamespace(value="摘要"), title="演示")]
-    runtime.artifacts = SimpleNamespace(list_for_collection=lambda _id: records)
+    runtime.artifacts = SimpleNamespace(list_for_collection=lambda _id: records,
+                                        count_for_collection=lambda _id: len(records))
     window.artifacts_page.refresh()
     assert badge.text() == "1"
     runtime.collection_api.items.append(Collection(name="第二集合"))
@@ -147,19 +148,32 @@ class _Collections:
     def list_all(self):
         return self.items
 
+    def count(self):
+        return len(self.items)
+
+    def get(self, collection_id):
+        return next((item for item in self.items if item.id == collection_id), None)
+
     def create(self, name):
         self.items.append(Collection(name=name))
+        return self.items[-1]
 
     def delete_by_name(self, name):
         self.items = [item for item in self.items if item.name != name]
 
 
 class _Sources:
+    def counts_for_collection(self, collection_id):
+        return 0, 0, 0
+
     def list_for_collection(self, collection):
         return []
 
 
 class _EmptyStore:
+    def count_for_collection(self, collection_id):
+        return 0
+
     def list_for_collection(self, collection_id):
         return []
 
@@ -176,6 +190,7 @@ class _Runtime:
         self.config_path = Path("__missing_test_config__.toml")
         self.collection_api = _Collections()
         self.collections = self.collection_api
+        self.sources = _Sources()
         self.conversations = _EmptyStore()
         self.artifacts = _EmptyStore()
         self.tasks = _EmptyStore()

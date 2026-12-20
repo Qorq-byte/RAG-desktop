@@ -11,7 +11,7 @@ from ragdb.infrastructure.parsers._common import non_whitespace_count, source_pa
 
 class PdfParser:
     name = "pdf"
-    version = "1.0"
+    version = "1.1"
 
     def __init__(self, min_characters_per_page: int = 40, ocr_page: Callable[[pymupdf.Page, str], str] | None = None) -> None:
         if min_characters_per_page < 1:
@@ -31,17 +31,20 @@ class PdfParser:
                 page_count = pdf.page_count
                 for page_number, page in enumerate(pdf, start=1):
                     text = page.get_text("text").strip()
-                    character_count = non_whitespace_count(text)
-                    if character_count < self.min_characters_per_page:
+                    if non_whitespace_count(text) < self.min_characters_per_page:
                         low_text_pages.append(page_number)
-                        if self.ocr_page is not None:
-                            text = self.ocr_page(page, source.uri)
+                        if self.ocr_page is not None and (not text or page.get_images()):
+                            recognized = self.ocr_page(page, source.uri).strip()
+                            if text in recognized:
+                                text = recognized
+                            elif recognized not in text:
+                                text = f"{text}\n{recognized}"
                     if text:
                         units.append(
                             DocumentUnit(
                                 text=text,
                                 position=SourcePosition(page=page_number),
-                                metadata={"character_count": character_count},
+                                metadata={"character_count": non_whitespace_count(text)},
                             )
                         )
         except (pymupdf.FileDataError, RuntimeError, ValueError) as exc:
@@ -49,8 +52,10 @@ class PdfParser:
 
         if page_count == 0:
             raise DocumentParseError(source.uri, "PDF 不包含页面")
-        if len(low_text_pages) == page_count and self.ocr_page is None:
-            raise OcrRequiredError(source.uri, tuple(low_text_pages))
+        if not units:
+            if self.ocr_page is None:
+                raise OcrRequiredError(source.uri, tuple(low_text_pages))
+            raise DocumentParseError(source.uri, "OCR 未识别出文字，请检查扫描清晰度和语言包。")
         return Document(
             source_id=source.id,
             title=source.title,

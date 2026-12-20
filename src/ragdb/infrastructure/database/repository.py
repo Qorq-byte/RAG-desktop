@@ -15,7 +15,6 @@ from uuid import UUID, uuid4
 from ragdb.domain.enums import ArtifactType, MessageRole, SourceStatus, SourceType, TaskStatus
 from ragdb.domain.errors import (
     CollectionAlreadyExistsError,
-    CollectionNotFoundError,
     ConflictError,
     SourceAlreadyExistsError,
     SourceNotFoundError,
@@ -443,6 +442,10 @@ class SQLiteCollectionRepository:
             ).fetchone()
         return _collection_from_row(row) if row is not None else None
 
+    def count(self) -> int:
+        with self.database.connect() as connection:
+            return connection.execute("SELECT COUNT(*) FROM collections").fetchone()[0]
+
     def list_all(self) -> Sequence[Collection]:
         with self.database.connect() as connection:
             rows = connection.execute(
@@ -467,15 +470,18 @@ class SQLiteConversationRepository:
     def create(self, conversation: Conversation) -> Conversation:
         try:
             with self.database.connect() as connection:
-                connection.execute(
-                    """INSERT INTO conversations
-                    (id, collection_id, title, provider, model, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    self._conversation_values(conversation),
-                )
+                self._insert_conversation(connection, conversation)
         except sqlite3.IntegrityError as exc:
             raise StorageError("保存会话失败") from exc
         return conversation
+
+    def _insert_conversation(self, connection: sqlite3.Connection, conversation: Conversation) -> None:
+        connection.execute(
+            """INSERT INTO conversations
+            (id, collection_id, title, provider, model, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            self._conversation_values(conversation),
+        )
 
     @staticmethod
     def _conversation_values(conversation: Conversation) -> tuple[object, ...]:
@@ -491,6 +497,12 @@ class SQLiteConversationRepository:
                 "SELECT * FROM conversations WHERE id = ?", (str(conversation_id),)
             ).fetchone()
         return _conversation_from_row(row) if row is not None else None
+
+    def count_for_collection(self, collection_id: UUID) -> int:
+        with self.database.connect() as connection:
+            return connection.execute(
+                "SELECT COUNT(*) FROM conversations WHERE collection_id = ?", (str(collection_id),)
+            ).fetchone()[0]
 
     def list_for_collection(self, collection_id: UUID, limit: int | None = 20) -> Sequence[Conversation]:
         query = "SELECT * FROM conversations WHERE collection_id = ? ORDER BY updated_at DESC, id DESC"
@@ -525,6 +537,7 @@ class SQLiteConversationRepository:
         user_message: ConversationMessage,
         assistant_message: ConversationMessage,
         citations: Sequence[MessageCitation],
+        *, new_conversation: Conversation | None = None,
     ) -> None:
         if user_message.conversation_id != assistant_message.conversation_id:
             raise StorageError("同一轮消息必须属于同一会话")
@@ -534,8 +547,14 @@ class SQLiteConversationRepository:
             raise StorageError("会话轮次消息序号必须连续")
         if any(citation.assistant_message_id != assistant_message.id for citation in citations):
             raise StorageError("引用必须属于本轮助手消息")
+        if new_conversation is not None and (
+            new_conversation.id != user_message.conversation_id or user_message.sequence != 0
+        ):
+            raise StorageError("新会话与首轮消息不一致")
         try:
             with self.database.connect() as connection:
+                if new_conversation is not None:
+                    self._insert_conversation(connection, new_conversation)
                 connection.executemany(
                     """INSERT INTO conversation_messages
                     (id, conversation_id, sequence, role, content, created_at)
@@ -668,6 +687,17 @@ class SQLiteSourceRepository:
             ).fetchone()
         return _source_from_row(row) if row is not None else None
 
+    def counts_for_collection(self, collection_id: UUID) -> tuple[int, int, int]:
+        """Total, searchable and needing attention. A failed update can still be searchable."""
+        with self.database.connect() as connection:
+            row = connection.execute(
+                """SELECT COUNT(*),
+                          COUNT(CASE WHEN status = 'ready' AND current_generation > 0 THEN 1 END),
+                          COUNT(CASE WHEN status IN ('failed', 'ocr_required') OR error_message IS NOT NULL THEN 1 END)
+                   FROM sources WHERE collection_id = ?""", (str(collection_id),)
+            ).fetchone()
+        return row[0], row[1], row[2]
+
     def list_for_collection(self, collection_id: UUID) -> Sequence[Source]:
         with self.database.connect() as connection:
             rows = connection.execute(
@@ -758,6 +788,7 @@ class SQLiteChunkRepository:
         self,
         source_id: UUID,
         generation: int | None = None,
+        *, limit: int | None = None, offset: int = 0,
     ) -> Sequence[Chunk]:
         query = "SELECT * FROM chunks WHERE source_id = ?"
         parameters: list[object] = [str(source_id)]
@@ -765,6 +796,11 @@ class SQLiteChunkRepository:
             query += " AND generation = ?"
             parameters.append(generation)
         query += " ORDER BY generation, ordinal"
+        if limit is not None:
+            if limit < 1 or offset < 0:
+                raise ValueError("切片分页范围无效")
+            query += " LIMIT ? OFFSET ?"
+            parameters.extend((limit, offset))
         with self.database.connect() as connection:
             rows = connection.execute(query, parameters).fetchall()
         return [_chunk_from_row(row) for row in rows]
@@ -878,6 +914,13 @@ class SQLiteTaskRepository:
             ).fetchone()
         return _task_from_row(row) if row is not None else None
 
+    def count_for_collection(self, collection_id: UUID, limit: int = 20) -> int:
+        with self.database.connect() as connection:
+            return connection.execute(
+                "SELECT COUNT(*) FROM (SELECT 1 FROM ingestion_tasks WHERE collection_id = ? LIMIT ?)",
+                (str(collection_id), limit),
+            ).fetchone()[0]
+
     def list_for_collection(self, collection_id: UUID, limit: int = 20) -> Sequence[IngestionTask]:
         with self.database.connect() as connection:
             rows = connection.execute(
@@ -940,13 +983,27 @@ class SQLiteArtifactRepository:
             raise StorageError("引用必须属于该学习产物")
         with self.database.connect() as connection:
             connection.execute("INSERT INTO learning_artifacts (id, collection_id, artifact_type, title, content, provider, model, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (str(artifact.id), str(artifact.collection_id), artifact.artifact_type.value, artifact.title, artifact.content, artifact.provider, artifact.model, artifact.created_at.isoformat()))
-            connection.executemany("INSERT INTO artifact_citations (artifact_id, display_index, chunk_id, source_id, source_generation, source_title, source_uri, position_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [(str(item.artifact_id), item.display_index, item.chunk_id, str(item.source_id), item.source_generation, item.source_title, item.source_uri, _dump_json(item.position.model_dump(mode="json"))) for item in citations])
+            connection.executemany(
+                """INSERT INTO artifact_citations
+                   (artifact_id, display_index, chunk_id, source_id, source_generation,
+                    source_title, source_uri, position_json, excerpt)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                [(str(item.artifact_id), item.display_index, item.chunk_id, str(item.source_id),
+                  item.source_generation, item.source_title, item.source_uri,
+                  _dump_json(item.position.model_dump(mode="json")), item.excerpt) for item in citations],
+            )
         return artifact
 
     def get(self, artifact_id: UUID) -> LearningArtifact | None:
         with self.database.connect() as connection:
             row = connection.execute("SELECT * FROM learning_artifacts WHERE id = ?", (str(artifact_id),)).fetchone()
         return self._artifact(row) if row else None
+
+    def count_for_collection(self, collection_id: UUID) -> int:
+        with self.database.connect() as connection:
+            return connection.execute(
+                "SELECT COUNT(*) FROM learning_artifacts WHERE collection_id = ?", (str(collection_id),)
+            ).fetchone()[0]
 
     def list_for_collection(self, collection_id: UUID) -> Sequence[LearningArtifact]:
         with self.database.connect() as connection:
@@ -955,8 +1012,25 @@ class SQLiteArtifactRepository:
 
     def list_citations(self, artifact_id: UUID) -> Sequence[ArtifactCitation]:
         with self.database.connect() as connection:
-            rows = connection.execute("SELECT * FROM artifact_citations WHERE artifact_id = ? ORDER BY display_index", (str(artifact_id),)).fetchall()
-        return [ArtifactCitation(artifact_id=UUID(row["artifact_id"]), display_index=row["display_index"], chunk_id=row["chunk_id"], source_id=UUID(row["source_id"]), source_generation=row["source_generation"], source_title=row["source_title"], source_uri=row["source_uri"], position=SourcePosition.model_validate(_load_json(row["position_json"]))) for row in rows]
+            # Older artifacts have no snapshot. A live excerpt is valid only for
+            # the exact referenced source, generation, hash, chunk and collection.
+            rows = connection.execute(
+                """SELECT a.*, COALESCE(a.excerpt, c.text) AS resolved_excerpt
+                   FROM artifact_citations a
+                   JOIN learning_artifacts l ON l.id = a.artifact_id
+                   LEFT JOIN sources s ON a.excerpt IS NULL AND s.id = a.source_id
+                       AND s.collection_id = l.collection_id AND s.current_generation = a.source_generation
+                   LEFT JOIN chunks c ON c.id = a.chunk_id AND c.collection_id = l.collection_id
+                       AND c.source_id = s.id AND c.generation = s.current_generation
+                       AND c.source_content_hash = s.content_hash
+                   WHERE a.artifact_id = ? ORDER BY a.display_index""", (str(artifact_id),)
+            ).fetchall()
+        return [ArtifactCitation(
+            artifact_id=UUID(row["artifact_id"]), display_index=row["display_index"], chunk_id=row["chunk_id"],
+            source_id=UUID(row["source_id"]), source_generation=row["source_generation"],
+            source_title=row["source_title"], source_uri=row["source_uri"],
+            position=SourcePosition.model_validate(_load_json(row["position_json"])), excerpt=row["resolved_excerpt"],
+        ) for row in rows]
 
     def delete(self, artifact_id: UUID) -> bool:
         with self.database.connect() as connection:

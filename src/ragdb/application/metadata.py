@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date
 import hashlib
+from math import isfinite
 import unicodedata
 
 from pydantic import JsonValue
@@ -47,6 +48,32 @@ def filter_tags(value: JsonValue) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(tag, str) for tag in value):
         raise ValueError("tags 筛选必须是字符串列表")
     return value
+
+
+def validate_search_filters(filters: Mapping[str, JsonValue] | None) -> None:
+    """Validate the intersection of supported hybrid filters before any model call."""
+    if filters is None:
+        return
+    if not isinstance(filters, Mapping):
+        raise ValueError("检索筛选条件必须是对象")
+    date_bounds(filters)
+    for field, value in filters.items():
+        if not isinstance(field, str) or not field.removeprefix("metadata.").strip() or field.startswith("$"):
+            raise ValueError("检索筛选字段不能为空或为逻辑运算符")
+        if field in {"date_from", "date_to"}:
+            continue
+        if field == "tags":
+            filter_tags(value)
+        elif field in {"generation", "ordinal"}:
+            if type(value) is not int:
+                raise ValueError(f"{field} 筛选必须是整数")
+        elif field in {"source_id", "collection_id", "source_type", "source_content_hash", "course", "author"}:
+            if not isinstance(value, str):
+                raise ValueError(f"{field} 筛选必须是字符串")
+        elif not isinstance(value, (str, int, float, bool)) or isinstance(value, float) and not isfinite(value):
+            raise ValueError("混合检索仅支持自定义元数据的标量等值筛选")
+        if type(value) is int and not -(2**63) <= value < 2**63:
+            raise ValueError("筛选整数超出存储范围")
 
 
 def build_ingestion_metadata(

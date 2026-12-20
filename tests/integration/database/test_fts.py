@@ -1,4 +1,5 @@
 from pathlib import Path
+import sqlite3
 
 import pytest
 
@@ -94,6 +95,90 @@ def test_layered_matches_chinese_question_with_exact_technical_anchor(indexed_da
     assert index.search(collection.id, query.replace("Transformer", "ERR_UNKNOWN_7731"), limit=5) == []
 
 
+@pytest.mark.parametrize(("question", "matches"), [
+    ("请问 LN52 是什么？", ["near"]),
+    ("LN520 是什么？", ["far"]),
+    ("LN5 是什么？", []),
+    ("请问，LN52 的费用是多少？", ["near"]),
+    ("什么是 LN52？", ["near"]),
+    ("如何使用 LN52？", ["near"]),
+    ("LN52 需要多长时间预热？", ["near"]),
+    ("LN52 风险是多少？", []),
+    ("请问费用是多少？", ["near"]),
+    ("请问 --include-all 怎么用？", ["near"]),
+    ("--include-all-new 怎么用？", []),
+    ("请问 3.12 版费用是多少？", ["near"]),
+    ("请问 3.2 版费用是多少？", []),
+    ("如何？", []),
+])
+def test_layered_short_questions_retain_identifiers_and_scope(indexed_data, question, matches):
+    index, collection, _, (base, _) = indexed_data
+    chunks = [
+        base.model_copy(update={"id": "near", "ordinal": 2,
+                                "text": "LN52 操作手册。3.12 版费用为 90 元。预热五分钟。--include-all 选择所有项目。",
+                                "metadata": {"author": "a"}}),
+        base.model_copy(update={"id": "far", "ordinal": 3, "text": "LN520 使用说明。3.2 版待定。预热十分钟。",
+                                "metadata": {"author": "a"}}),
+    ]
+    SQLiteChunkRepository(index.database).add_many(chunks)
+    index.index(chunks)
+    strict = SQLiteKeywordIndex(index.database, match_mode="strict")
+    assert strict.search(collection.id, question, 3) == []
+    assert [hit.chunk.id for hit in index.search(collection.id, question, 3)] == matches
+    assert index.search(collection.id, question, 3, {"author": "other"}) == []
+
+
+def test_layered_ranks_complete_query_before_short_core_and_does_not_duplicate(indexed_data):
+    index, collection, _, (base, _) = indexed_data
+    chunks = [
+        base.model_copy(update={"id": "question", "ordinal": 2, "text": "请问 ABC123 是什么？"}),
+        base.model_copy(update={"id": "reference", "ordinal": 3, "text": "ABC123 是声学控制器。"}),
+    ]
+    SQLiteChunkRepository(index.database).add_many(chunks)
+    index.index(chunks)
+    assert [hit.chunk.id for hit in index.search(collection.id, "请问 ABC123 是什么？", 3)] == [
+        "question", "reference"
+    ]
+    assert [hit.chunk.id for hit in index.search(collection.id, "请问 ABC123 是什么？", 1)] == ["question"]
+
+
+@pytest.mark.parametrize("mode", ["strict", "layered"])
+def test_compound_terms_keep_token_order_and_adjacency(indexed_data, mode):
+    index, collection, _, (base, _) = indexed_data
+    chunks = [
+        base.model_copy(update={"id": "current", "ordinal": 2, "text": "固件 2.31 使用 --show-data 打印输出。"}),
+        base.model_copy(update={"id": "other", "ordinal": 3, "text": "固件 2.3 更新于 31 日。--show 打印 data 输出。"}),
+    ]
+    SQLiteChunkRepository(index.database).add_many(chunks)
+    index.index(chunks)
+    lookup = SQLiteKeywordIndex(index.database, match_mode=mode)
+    for query in ("2.31", "--show-data"):
+        assert [hit.chunk.id for hit in lookup.search(collection.id, query, 5)] == ["current"]
+        if mode == "layered":
+            assert [hit.chunk.id for hit in lookup.search(collection.id, f"{query} 怎么用？", 5)] == ["current"]
+            assert [hit.chunk.id for hit in lookup.search(collection.id, f"{query} 如何打印输出？", 5)] == ["current"]
+
+
+def test_english_technical_questions_require_the_complete_identifier(indexed_data):
+    index, collection, _, (base, _) = indexed_data
+    chunks = [
+        base.model_copy(update={"id": "alarm", "ordinal": 2, "text": "IO_78 signals a missing data file."}),
+        base.model_copy(update={"id": "other", "ordinal": 3, "text": "ALERT 503 reports a queued operation."}),
+    ]
+    SQLiteChunkRepository(index.database).add_many(chunks)
+    index.index(chunks)
+    for question, expected in (
+        ("What does IO_78 mean?", ["alarm"]),
+        ("What should I do when ALERT 503 occurs?", ["other"]),
+        ("How can I find the missing file after IO_78?", ["alarm"]),
+        ("What does IO_789 mean?", []),
+        ("What should I do about ALERT 502?", []),
+        ("Which units are supported by an unknown service?", []),
+    ):
+        assert [hit.chunk.id for hit in index.search(collection.id, question, 3)] == expected
+        assert index.search(collection.id, question, 3, {"author": "other"}) == []
+
+
 def test_layered_keeps_exact_matches_first_and_discards_single_bigram_noise(indexed_data) -> None:
     index, collection, _, (base, _) = indexed_data
     close = base.model_copy(update={"id": "close", "ordinal": 2, "text": "自注意力常用于定位重点。"})
@@ -127,6 +212,19 @@ def test_reindexing_chunk_does_not_duplicate_results(indexed_data: tuple) -> Non
     results = index.search(collection.id, "注意力", limit=5)
 
     assert [result.chunk.id for result in results] == ["attention"]
+
+
+def test_large_batches_do_not_depend_on_one_sql_variable_per_chunk(indexed_data):
+    index, collection, _, (base, _) = indexed_data
+    chunks = [base.model_copy(update={"id": f"long-{i}", "ordinal": i}) for i in range(2, 42)]
+    SQLiteChunkRepository(index.database).add_many(chunks)
+    with index.database.connect() as connection:
+        # A reduced per-connection limit reproduces the same failure as many
+        # thousands of short chunks, without allocating a large test corpus.
+        connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 32)
+        index.index_with_connection(connection, chunks)
+        index.index_with_connection(connection, chunks)
+    assert len(index.search(collection.id, "注意力机制", limit=50)) == 41
 
 
 def test_delete_source_generation_removes_fts_rows(indexed_data: tuple) -> None:

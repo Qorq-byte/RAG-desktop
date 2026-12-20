@@ -224,6 +224,7 @@ class ArtifactCitation(DomainModel):
     source_title: DisplayName
     source_uri: NonEmptyText
     position: SourcePosition = Field(default_factory=SourcePosition)
+    excerpt: str | None = None
 
 
 class RetrievedChunk(DomainModel):

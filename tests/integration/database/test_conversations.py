@@ -64,6 +64,7 @@ def test_conversation_round_trip_citations_and_collection_cascade(database: SQLi
     if legacy:
         with database.connect() as connection:
             connection.execute("ALTER TABLE message_citations DROP COLUMN excerpt")
+            connection.execute("ALTER TABLE artifact_citations DROP COLUMN excerpt")
             connection.execute("PRAGMA user_version = 6")
         database.initialize()
 

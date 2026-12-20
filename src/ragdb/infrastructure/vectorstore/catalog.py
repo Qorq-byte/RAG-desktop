@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from contextlib import contextmanager
+from itertools import islice
 from pathlib import Path
 
 from chromadb.errors import ChromaError
@@ -76,12 +77,19 @@ class ChromaIndexCatalog:
         except (ChromaError, ValueError, OSError) as exc:
             raise StorageError("删除旧向量索引失败，请重新预览后重试。") from exc
 
-    def verify_queryable(self, name: str, storage_id: str) -> None:
+    def verify_queryable(self, name: str, storage_id: str, required_ids: set[str] | None = None) -> None:
         """Confirm active indexes can serve queries before discarding older copies."""
         try:
             collection = self._client().get_collection(name=name, embedding_function=None)
             if str(collection.id) != storage_id:
                 raise ConflictError("活动索引身份已变化，请重新预览。")
+            if required_ids:
+                remaining = iter(required_ids)
+                batch_size = self._client().get_max_batch_size()
+                while batch := list(islice(remaining, batch_size)):
+                    records = read_collection(collection, self.directory, "get", {"ids": batch, "include": []})
+                    if set(records["ids"]) != set(batch):
+                        raise StorageError("当前资料缺少活动向量，未执行清理。请先修复或重建索引。")
             if collection.count() == 0:
                 return
             sample = read_collection(collection, self.directory, "get",

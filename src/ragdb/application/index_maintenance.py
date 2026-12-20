@@ -17,6 +17,24 @@ from ragdb.infrastructure.vectorstore.chroma_store import ChromaVectorStore
 _INDEX_NAME = re.compile(r"ragdb_([a-f0-9]{32})(?:_([a-f0-9]{24}))?\Z")
 
 
+def active_chunk_ids(database: SQLiteDatabase) -> dict[UUID, set[str]]:
+    """Return the exact catalog coverage required for a backup or cleanup."""
+    required: dict[UUID, set[str]] = {}
+    with database.connect() as connection:
+        rows = connection.execute(
+            """SELECT s.collection_id, c.id,
+                      c.collection_id = s.collection_id AND c.source_content_hash = s.content_hash
+               FROM sources s LEFT JOIN chunks c
+               ON c.source_id = s.id AND c.generation = s.current_generation
+               WHERE s.current_generation > 0"""
+        )
+        for collection_id, chunk_id, matches in rows:
+            if not chunk_id or not matches:
+                raise StorageError("当前资料的活动切片缺失或版本不符，请先修复或重建索引。")
+            required.setdefault(UUID(collection_id), set()).add(chunk_id)
+    return required
+
+
 @dataclass(frozen=True)
 class IndexInventoryItem:
     name: str
@@ -71,15 +89,11 @@ class IndexMaintenanceService:
             if not candidates:
                 return IndexCleanupResult((), ())
             active_items = {item.collection_id: item for item in inventory.items if item.state == "active"}
-            with self.database.connect() as connection:
-                needed = {UUID(row[0]): row[1] for row in connection.execute(
-                    "SELECT c.collection_id, COUNT(*) FROM chunks c JOIN sources s "
-                    "ON c.source_id = s.id AND c.generation = s.current_generation GROUP BY c.collection_id"
-                )}
-            if any(key not in active_items or active_items[key].vector_count < count for key, count in needed.items()):
+            needed = active_chunk_ids(self.database)
+            if not needed.keys() <= active_items.keys():
                 raise StorageError("当前资料缺少活动向量索引，未执行清理；请先修复或重建索引。")
             for item in active_items.values():
-                self.catalog.verify_queryable(item.name, item.storage_id)
+                self.catalog.verify_queryable(item.name, item.storage_id, needed.get(item.collection_id, set()))
             logs = SQLiteOperationLogRepository(self.database)
             try:
                 logs.record(OperationLog(action="index_cleanup_started", details={

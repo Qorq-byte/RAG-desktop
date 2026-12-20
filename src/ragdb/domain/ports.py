@@ -66,6 +66,7 @@ class ConversationRepository(Protocol):
         user_message: ConversationMessage,
         assistant_message: ConversationMessage,
         citations: Sequence[MessageCitation],
+        *, new_conversation: Conversation | None = None,
     ) -> None: ...
 
     def delete(self, conversation_id: UUID) -> bool: ...
@@ -150,6 +151,8 @@ class ChatModel(Protocol):
 
 @runtime_checkable
 class VectorStore(Protocol):
+    def has_chunks(self, collection_id: UUID, chunk_ids: Sequence[str]) -> bool: ...
+
     def upsert(
         self,
         chunks: Sequence[Chunk],

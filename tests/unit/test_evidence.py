@@ -29,12 +29,26 @@ def test_floors_are_model_specific_and_can_be_overridden():
     ("如何处理 ERR_VAULT_9831？", "系统记录了 ERR_VAULT_98310。"),
     ("--offline 如何使用？", "使用 --offline-only 打开高级配置。"),
     ("HTTP 429 如何处理？", "认证失败时返回 HTTP 401。"),
+    ("请比较 AZ710 与 AZ720 的接口", "AZ710 和 AZ7200 接口互通。"),
+    ("ＱＲ８５ 的电源接口？", "QR850 电源采用双口。"),
+    ("Does BX39 use USB?", "Parts for CBX39 are available."),
 ])
 def test_nearby_identifiers_cannot_satisfy_literal_requirement(question, text):
     selection = select_evidence([candidate(text, keyword=True)], limit=5, character_budget=1200,
                                 question=question, policy=EvidencePolicy(guarded=True))
     assert selection.reason == "missing_identifier"
     assert selection.excerpts == []
+
+
+def test_explicit_product_reference_respects_visibility_normalization_and_policy():
+    hit = candidate("设备带有蓝色指示灯。条码为 qr85。")
+    kwargs = dict(limit=1, question="ＱＲ８５ 指示灯是什么颜色？", policy=EvidencePolicy(guarded=True))
+    assert select_evidence([hit], character_budget=80, **kwargs).reason == "selected"
+    assert select_evidence([hit], character_budget=8, **kwargs).reason == "missing_identifier"
+    assert select_evidence([hit], limit=1, character_budget=8, question="QR85").reason == "selected"
+    for query in ("支持 IPv6 吗？", "What is the setup in 2026?", "如何安装 python311？"):
+        assert select_evidence([hit], limit=1, character_budget=8, question=query,
+                               policy=EvidencePolicy(guarded=True)).reason == "selected"
 
 
 def test_literal_must_be_present_in_actual_excerpt():

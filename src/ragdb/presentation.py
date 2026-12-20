@@ -1,6 +1,6 @@
 """Text for source locations and answer citations in the desktop and CLI."""
 
-from ragdb.domain.models import MessageCitation, SourcePosition
+from ragdb.domain.models import ArtifactCitation, MessageCitation, SourcePosition
 
 
 def format_source_position(position: SourcePosition) -> str:
@@ -22,7 +22,7 @@ def format_source_position(position: SourcePosition) -> str:
     return " · ".join(parts)
 
 
-def format_citation(citation: MessageCitation) -> str:
+def format_citation(citation: MessageCitation | ArtifactCitation) -> str:
     lines = [f"[{citation.display_index}] {citation.source_title}", citation.source_uri]
     location = format_source_position(citation.position)
     if location:

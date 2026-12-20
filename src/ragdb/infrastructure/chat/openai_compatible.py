@@ -19,6 +19,7 @@ class OpenAICompatibleChatModel:
         self._owns_client = client is None
 
     def close(self):
+        self.api_key = None
         if self._owns_client:
             self._client.close()
 
@@ -32,12 +33,24 @@ class OpenAICompatibleChatModel:
                 json={"model": self.model_name, "messages": [message.model_dump() for message in messages]},
             )
             response.raise_for_status()
-        except httpx.HTTPError as exc:
-            raise RuntimeError(f"云端问答请求失败：{exc}") from exc
+        except httpx.HTTPStatusError as exc:
+            raise RuntimeError(
+                f"云端问答请求失败（HTTP {exc.response.status_code}），请检查模型名称、密钥和服务权限。"
+            ) from None
+        except (httpx.HTTPError, httpx.InvalidURL):
+            raise RuntimeError("云端问答请求失败，请检查服务地址、网络和超时设置。") from None
         try:
-            content = response.json()["choices"][0]["message"]["content"]
-        except (IndexError, KeyError, TypeError, ValueError) as exc:
-            raise RuntimeError("云端问答响应格式错误") from exc
+            payload = response.json()
+            if not isinstance(payload, dict) or payload.get("error"):
+                raise ValueError
+            choice = payload["choices"][0]
+            if not isinstance(choice, dict):
+                raise ValueError
+            if choice.get("finish_reason") not in (None, "stop"):
+                raise RuntimeError("回答未完整生成（长度限制或服务中断），请重试或缩短问题。")
+            content = choice["message"]["content"]
+        except (IndexError, KeyError, TypeError, ValueError):
+            raise RuntimeError("云端问答响应格式错误") from None
         if not isinstance(content, str) or not content.strip():
             raise RuntimeError("云端问答响应不包含有效文本")
         return ChatCompletion(content=content)

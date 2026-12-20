@@ -67,7 +67,7 @@ def stream_chat(client, url, payload, *, headers=None, timeout=60, ollama=False,
                         done = False  # SSE requires [DONE], including after finish_reason.
                     if not isinstance(text, str):
                         raise ValueError("invalid content")
-                except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+                except (ValueError, KeyError, TypeError, AttributeError, IndexError):
                     raise RuntimeError("模型流式响应格式错误，未保存未完成回答。") from None
                 if text:
                     content_seen = content_seen or bool(text.strip())
@@ -82,7 +82,7 @@ def stream_chat(client, url, payload, *, headers=None, timeout=60, ollama=False,
         if ollama and exc.response.status_code == 404:
             raise RuntimeError("本地问答模型或接口不存在。请在模型设置中选择已安装的问答模型，或保存云端配置。") from None
         raise RuntimeError(f"模型请求失败（HTTP {exc.response.status_code}），请检查模型设置与服务权限。") from None
-    except httpx.HTTPError:
+    except (httpx.HTTPError, httpx.InvalidURL):
         check_cancel(should_cancel)
         raise RuntimeError("模型连接中断或等待超时，请检查服务后重试。") from None
 

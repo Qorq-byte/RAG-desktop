@@ -45,12 +45,17 @@ class OllamaChatModel:
                     "使用云端 API 时请选择“云端 / OpenAI 兼容”并保存。"
                 ) from None
             raise RuntimeError(f"本地问答请求失败：HTTP {exc.response.status_code}，请检查模型服务。") from None
-        except httpx.HTTPError as exc:
-            raise RuntimeError(f"本地问答请求失败：{exc}") from exc
+        except (httpx.HTTPError, httpx.InvalidURL):
+            raise RuntimeError("本地问答请求失败，请检查服务地址、网络和超时设置。") from None
         try:
-            content = response.json()["message"]["content"]
-        except (KeyError, TypeError, ValueError) as exc:
-            raise RuntimeError("本地问答响应格式错误") from exc
+            payload = response.json()
+            if not isinstance(payload, dict) or payload.get("error"):
+                raise ValueError
+            if payload.get("done", True) is not True or payload.get("done_reason") not in (None, "stop"):
+                raise RuntimeError("回答未完整生成，请缩短问题或调整模型的输出限制。")
+            content = payload["message"]["content"]
+        except (KeyError, TypeError, ValueError):
+            raise RuntimeError("本地问答响应格式错误") from None
         if not isinstance(content, str) or not content.strip():
             raise RuntimeError("本地问答响应不包含有效文本")
         return ChatCompletion(content=content)

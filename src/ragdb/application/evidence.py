@@ -16,6 +16,48 @@ from ragdb.domain.ports import EmbeddingProvider
 _CALIBRATED_FLOORS = {("local", "BAAI/bge-small-zh-v1.5"): 0.54}
 _CODE = re.compile(r"(?<![a-z0-9_])(?:--[a-z][a-z0-9_-]*|[a-z][a-z0-9]*_[a-z0-9_]+)(?![a-z0-9_])")
 _HTTP_STATUS = re.compile(r"(?<![a-z0-9_])http[ /:-]+([1-5][0-9]{2})(?![a-z0-9_])")
+# Require a whole, visibly explicit product code. Unadorned numbers, dates,
+# mixed-case names and ordinary lowercase software versions are not identifiers.
+_PRODUCT_CODE = re.compile(r"(?<![A-Za-z0-9_-])[A-Z]{2,}[0-9]{2,}[A-Z]?(?![A-Za-z0-9_-])")
+_BOUNDARY = re.compile(r"(?i)<\s*/?\s*evidence\b[^>]*>")
+
+
+def format_evidence(excerpts: Sequence[tuple[SearchHit, str]]) -> str:
+    """Keep private URIs in local snapshots and escape structural prompt delimiters."""
+    def clean(value: str) -> str:
+        return _BOUNDARY.sub(lambda m: "&lt;" + m[0][1:-1] + "&gt;", value)
+
+    return "\n\n".join(
+        f"[{number}] {clean(' '.join(hit.source_title.split()))}\n{clean(text)}"
+        for number, (hit, text) in enumerate(excerpts, 1)
+    )
+
+
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", re.DOTALL)
+_REFERENCE = re.compile(r"(?<!\\)\[([0-9]+)\](?!\()")
+
+
+def reference_numbers(content: str) -> set[str]:
+    lines = []
+    fence = None
+    for line in content.splitlines():
+        marker = _FENCE.match(line)
+        if fence is not None:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = None
+        elif marker:
+            fence = marker[1]
+        else:
+            lines.append(line)
+    return set(_REFERENCE.findall(_INLINE_CODE.sub("", "\n".join(lines))))
+
+
+def verified_references(content: str, count: int) -> set[str]:
+    references = reference_numbers(content)
+    if references - {str(index) for index in range(1, count + 1)}:
+        raise RuntimeError("回答使用了本轮证据中不存在的引用编号，请重试。")
+    return references
 
 
 @dataclass(frozen=True)
@@ -48,11 +90,13 @@ def _has_retrieval_support(hit: SearchHit, floor: float) -> bool:
 
 
 def _contains_identifiers(question: str, excerpts: Sequence[tuple[SearchHit, str]]) -> bool:
-    normalized = normalize("NFKC", question).casefold()
+    original = normalize("NFKC", question)
+    normalized = original.casefold()
     identifiers = {*_CODE.findall(normalized), *_HTTP_STATUS.findall(normalized)}
+    identifiers.update(item.casefold() for item in _PRODUCT_CODE.findall(original))
     if not identifiers:
         return True
-    evidence = normalize("NFKC", "\n".join(f"{hit.source_title}\n{hit.source_uri}\n{text}" for hit, text in excerpts)).casefold()
+    evidence = normalize("NFKC", "\n".join(f"{hit.source_title}\n{text}" for hit, text in excerpts)).casefold()
     for identifier in identifiers:
         boundary = r"a-z0-9_-" if identifier.startswith("--") else r"a-z0-9_"
         if re.search(rf"(?<![{boundary}]){re.escape(identifier)}(?![{boundary}])", evidence) is None:

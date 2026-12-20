@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from dataclasses import dataclass
 from enum import Enum
 import importlib
+import importlib.util
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import subprocess
 import sys
 import tempfile
 
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from ragdb.config import AppSettings, load_settings
 from ragdb.application.model_settings import chat_credential_name
@@ -38,22 +41,52 @@ class DiagnosticResult:
     remedy: str | None = None
 
 
-def run_diagnostics(config_path: Path) -> list[DiagnosticResult]:
+def configuration_error(error: Exception) -> str:
+    """Show actionable locations without echoing TOML, environment or credential values."""
+    if isinstance(error, ValidationError):
+        locations = [
+            ".".join(map(str, item["loc"]))
+            for item in error.errors(include_input=False, include_context=False, include_url=False)
+            if item["loc"] and item["loc"][0] in AppSettings.model_fields
+        ]
+        if locations:
+            return f"请检查配置字段 {', '.join(dict.fromkeys(locations))}。"
+    if isinstance(error, OSError):
+        return "无法读取配置文件，请检查路径和访问权限。"
+    position = re.search(r"at line (\d+), column (\d+)\)", str(error))
+    if position:
+        return f"配置格式错误，请检查第 {position[1]} 行、第 {position[2]} 列。"
+    return "无法加载配置，请检查 TOML 格式和环境变量。"
+
+
+def run_diagnostics(
+    config_path: Path, *, settings: AppSettings | None = None, quick: bool = False,
+) -> list[DiagnosticResult]:
     """Inspect the local environment without contacting services or loading models."""
 
-    results = [_check_python_version(), _check_configuration(config_path)]
-    configuration = results[-1]
-    if configuration.status is DiagnosticStatus.FAILURE:
+    results = [_check_python_version()]
+    try:
+        configured = load_settings(config_path=config_path)
+    except Exception as error:
+        results.append(DiagnosticResult(
+            "配置解析", DiagnosticStatus.FAILURE, configuration_error(error),
+            "请根据 config.example.toml 修正配置，并将云端密钥放在 .env 或环境变量中。",
+        ))
         return results
-
-    settings = load_settings(config_path=config_path)
+    results.append(_check_configuration(config_path))
+    # A signed-in workbench uses the account directory and active index, even
+    # when the file has subsequently changed.
+    settings = settings or configured
+    package_check = _locate_python_package if quick else _check_python_package
     results.extend(
         (
+            _check_auth_configuration(settings),
             _check_data_directory(settings),
             _check_sqlite_fts5(),
-            _check_python_package("ChromaDB", "chromadb", required=True),
+            package_check("ChromaDB", "chromadb", required=True),
             _check_git(),
-            _check_local_embedding_dependency(settings),
+            package_check("本地嵌入依赖", "sentence_transformers",
+                          required=settings.embedding.provider == "local" or settings.rerank.enabled),
             _check_ollama_embedding_configuration(settings),
             _check_cloud_embedding_configuration(settings),
             _check_chat_configuration(settings),
@@ -83,23 +116,23 @@ def _check_python_version() -> DiagnosticResult:
 
 
 def _check_configuration(config_path: Path) -> DiagnosticResult:
-    try:
-        load_settings(config_path=config_path)
-    except Exception as error:  # Pydantic exposes several validation exception types.
-        return DiagnosticResult(
-            "配置解析",
-            DiagnosticStatus.FAILURE,
-            f"无法加载 {config_path}: {error}",
-            "请根据 config.example.toml 修正配置，并将云端密钥放在 .env 或环境变量中。",
-        )
     if config_path.exists():
         return DiagnosticResult("配置解析", DiagnosticStatus.PASS, f"已加载 {config_path}。")
     return DiagnosticResult(
         "配置解析",
         DiagnosticStatus.WARNING,
         f"未找到 {config_path}，正在使用默认值和环境变量。",
-        "复制 config.example.toml 为 config.toml，再按需调整配置。",
+        "可用 config.example.toml 新建独立的配置文件，再用 --config 指定路径。",
     )
+
+
+def _check_auth_configuration(settings: AppSettings) -> DiagnosticResult:
+    if not settings.auth.url.strip() or not settings.auth.publishable_key.strip():
+        return DiagnosticResult(
+            "账号配置", DiagnosticStatus.WARNING, "未配置登录服务。离线评估仍可使用。",
+            "请设置 auth.url 和 auth.publishable_key，再登录桌面或使用知识库命令。",
+        )
+    return DiagnosticResult("账号配置", DiagnosticStatus.PASS, "已填写登录服务参数，未连接服务器。")
 
 
 def _check_data_directory(settings: AppSettings) -> DiagnosticResult:
@@ -143,7 +176,7 @@ def _nearest_existing_parent(path: Path) -> Path:
 
 def _check_sqlite_fts5() -> DiagnosticResult:
     try:
-        with sqlite3.connect(":memory:") as connection:
+        with closing(sqlite3.connect(":memory:")) as connection:
             connection.execute("CREATE VIRTUAL TABLE doctor_fts USING fts5(content)")
     except sqlite3.Error as error:
         return DiagnosticResult(
@@ -199,11 +232,17 @@ def _check_git() -> DiagnosticResult:
     return DiagnosticResult("Git", DiagnosticStatus.PASS, completed.stdout.strip() or "Git 可用。")
 
 
-def _check_local_embedding_dependency(settings: AppSettings) -> DiagnosticResult:
-    result = _check_python_package("本地嵌入依赖", "sentence_transformers", required=settings.embedding.provider == "local")
-    if settings.embedding.provider == "cloud" and result.status is DiagnosticStatus.PASS:
-        return DiagnosticResult(result.name, result.status, "sentence_transformers 可导入（当前未启用本地嵌入）。")
-    return result
+def _locate_python_package(name: str, package: str, *, required: bool) -> DiagnosticResult:
+    try:
+        found = importlib.util.find_spec(package) is not None
+    except (ImportError, ValueError):
+        found = False
+    if found:
+        return DiagnosticResult(name, DiagnosticStatus.PASS, f"已定位 {package}，快速检查未验证导入。")
+    return DiagnosticResult(
+        name, DiagnosticStatus.FAILURE if required else DiagnosticStatus.WARNING,
+        f"未找到 {package}。", "请核对当前 Python 环境和项目依赖。",
+    )
 
 
 def _check_ollama_embedding_configuration(settings: AppSettings) -> DiagnosticResult:
@@ -275,7 +314,16 @@ def _check_ocr(settings: AppSettings) -> DiagnosticResult:
     path = settings.ocr.executable_path
     if path is None or not path.is_file():
         return DiagnosticResult("OCR", DiagnosticStatus.FAILURE, "未找到 Tesseract 可执行文件。", "设置 ocr.executable_path 为 tesseract.exe 的完整路径。")
-    completed = subprocess.run([str(path), "--list-langs"], capture_output=True, text=True, timeout=5, check=False)
+    try:
+        completed = subprocess.run(
+            [str(path), "--list-langs"], capture_output=True, text=True, errors="replace",
+            timeout=5, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return DiagnosticResult(
+            "OCR", DiagnosticStatus.FAILURE, "Tesseract 无法启动或查询语言超时。",
+            "检查 ocr.executable_path、执行权限和语言包目录，再重试。",
+        )
     available = set(completed.stdout.splitlines()[1:])
     missing = set(settings.ocr.languages.split("+")) - available
     if completed.returncode or missing:

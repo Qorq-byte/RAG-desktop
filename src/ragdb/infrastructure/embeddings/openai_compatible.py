@@ -6,9 +6,7 @@ from collections.abc import Sequence
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-
-class EmbeddingConnectionError(RuntimeError):
-    """Static, credential-free guidance safe to display in the desktop UI."""
+from ragdb.domain.errors import EmbeddingConnectionError
 
 
 class OpenAICompatibleEmbeddingProvider:
@@ -27,6 +25,10 @@ class OpenAICompatibleEmbeddingProvider:
         self.timeout_seconds = timeout_seconds
         self._dimension: int | None = None
 
+    def close(self) -> None:
+        # Existing services may still hold the retired adapter after a key change.
+        self.api_key = None
+
     @property
     def dimension(self) -> int:
         if self._dimension is None:
@@ -36,16 +38,18 @@ class OpenAICompatibleEmbeddingProvider:
     def embed_texts(self, texts: Sequence[str]) -> Sequence[Sequence[float]]:
         if not texts:
             return []
-        if not self.api_key:
+        api_key = self.api_key
+        if not api_key:
             raise EmbeddingConnectionError("请填写嵌入服务的 API Key。")
         body = json.dumps({"model": self.model_name, "input": list(texts), "encoding_format": "float"}).encode()
         endpoint = self.base_url if self.base_url.endswith("/embeddings") else f"{self.base_url}/embeddings"
         request = Request(
             endpoint,
             data=body,
-            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            headers={"Content-Type": "application/json"},
             method="POST",
         )
+        request.add_unredirected_header("Authorization", f"Bearer {api_key}")
         try:
             with urlopen(request, timeout=self.timeout_seconds) as response:  # noqa: S310
                 payload = json.loads(response.read())

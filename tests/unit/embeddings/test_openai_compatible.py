@@ -25,7 +25,7 @@ def test_openai_compatible_provider_uses_configured_endpoint(monkeypatch) -> Non
 
     def fake_open(request, timeout):
         seen["url"] = request.full_url
-        seen["auth"] = request.headers["Authorization"]
+        seen["auth"] = request.get_header("Authorization")
         seen["timeout"] = timeout
         return Response({"data": [{"embedding": [0.1, 0.2]}, {"embedding": [0.3, 0.4]}]})
 

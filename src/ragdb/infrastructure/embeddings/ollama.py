@@ -5,6 +5,8 @@ from collections.abc import Sequence
 
 import httpx
 
+from ragdb.domain.errors import EmbeddingConnectionError
+
 
 class OllamaEmbeddingProvider:
     provider_name = "ollama"
@@ -38,24 +40,24 @@ class OllamaEmbeddingProvider:
             )
             response.raise_for_status()
             vectors = response.json()["embeddings"]
-        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-            raise RuntimeError("Ollama 嵌入请求失败；请检查服务、模型名称和地址。") from exc
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError, KeyError, TypeError):
+            raise EmbeddingConnectionError("Ollama 嵌入请求失败，请检查服务、模型名称和地址。") from None
         if not isinstance(vectors, list) or len(vectors) != len(texts) or not vectors:
-            raise RuntimeError("Ollama 嵌入响应数量不匹配")
-        dimension = None
+            raise EmbeddingConnectionError("Ollama 嵌入响应数量不匹配")
+        dimension = self._dimension
         result = []
         for vector in vectors:
-            if not isinstance(vector, list) or not vector:
-                raise RuntimeError("Ollama 嵌入响应不包含有效向量")
+            if not isinstance(vector, list) or not vector or any(type(value) not in (int, float) for value in vector):
+                raise EmbeddingConnectionError("Ollama 嵌入响应不包含有效向量")
             try:
                 parsed = [float(value) for value in vector]
-            except (TypeError, ValueError) as exc:
-                raise RuntimeError("Ollama 嵌入响应不包含有效向量") from exc
+            except (TypeError, ValueError, OverflowError):
+                raise EmbeddingConnectionError("Ollama 嵌入响应不包含有效向量") from None
             if not all(math.isfinite(value) for value in parsed):
-                raise RuntimeError("Ollama 嵌入响应不包含有效向量")
+                raise EmbeddingConnectionError("Ollama 嵌入响应不包含有效向量")
             dimension = dimension or len(parsed)
             if len(parsed) != dimension:
-                raise RuntimeError("Ollama 嵌入响应向量维度不一致")
+                raise EmbeddingConnectionError("Ollama 嵌入响应向量维度不一致")
             result.append(parsed)
         self._dimension = dimension
         return result

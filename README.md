@@ -11,21 +11,21 @@
   <img src="docs/media/citations-light.png" alt="RAGDB shows an answer about a stargazing trip beside citation [1], the original guide with the meeting time, location and packing list." width="1280">
 </picture>
 
-*Open a citation to check the meeting time and location against the source. This native Qt screenshot shows the Chinese interface on `main` with fictional notes and a scripted answer. [Light](docs/media/citations-light.png) · [Dark](docs/media/citations-dark.png)*
+*Open a citation to check the meeting time and location against the source. This native Qt screenshot shows the Chinese interface in v0.4.0 with fictional notes and a scripted answer. [Light](docs/media/citations-light.png) · [Dark](docs/media/citations-dark.png)*
 
 ## Quick start
 
 | Goal | Start here | What you need |
 | --- | --- | --- |
 | Install the desktop app | [Windows x64 installer](#windows-x64-installer) | Online sign-in and a model provider |
-| Run the interface shown above | [Run from source](#run-from-source) | Python 3.11, [uv](https://docs.astral.sh/uv/), Git and a Supabase project |
+| Run a development checkout | [Run from source](#run-from-source) | Python 3.11, [uv](https://docs.astral.sh/uv/), Git and a Supabase project |
 | Test retrieval first | [Offline trial](#offline-trial) | Source dependencies only. No account or model weights required. |
 
-> **Back up existing libraries first.** The current source upgrades older databases to SQLite schema 8 on first open. Use the original version to [create and verify a backup](docs/user-guide.md#全库备份与恢复). Keep the pre-upgrade copy for rollback. Avoid opening a migrated library with an older build.
+> **Back up existing libraries first.** RAGDB v0.4.0 upgrades older databases to SQLite schema 8 on first open. Use the original version to [create and verify a backup](docs/user-guide.md#全库备份与恢复). Keep the pre-upgrade copy for rollback. Avoid opening a migrated library with an older build.
 
 ### Windows x64 installer
 
-Download the [v0.3.0 installer](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.3.0/RAGDB-0.3.0-windows-x64-setup.exe) and [SHA256 checksums](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.3.0/SHA256SUMS.txt). Verify the file, install it and open RAGDB from the Start menu. The installer includes Python and the authentication client settings. **The screenshots and new commands below reflect `main`.** See the [v0.3.0 release](https://github.com/Qorq-byte/RAG-desktop/releases/tag/v0.3.0) for the packaged features.
+Download the [v0.4.0 installer](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.4.0/RAGDB-0.4.0-windows-x64-setup.exe) and [SHA256 checksums](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.4.0/SHA256SUMS.txt). Compare the installer hash with the checksum file before running it. Close RAGDB, install into the existing application directory if upgrading, then open RAGDB from the Start menu. The installer includes Python and public authentication settings. It is unsigned. See the [release notes in Chinese](CHANGELOG.md) and [Windows verification report](docs/acceptance/2026-12-20-windows-installer-v0.4.0.md).
 
 The installer's initial configuration uses Ollama with `embeddinggemma:latest` for embeddings and `qwen2.5:7b` for chat. Start Ollama with those models installed or choose other providers in **个人账号 → 模型**. Model weights, Ollama, Tesseract and API keys are separate.
 

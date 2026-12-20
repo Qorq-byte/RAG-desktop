@@ -1,6 +1,6 @@
 # RAGDB 进阶使用指南
 
-本文说明当前源码。已发布的 v0.3.0 安装版保留原有界面和命令，新功能见[本轮验收](acceptance/2026-12-19-project-optimization.md)。初次使用可从[中文快速开始](../README.zh-CN.md#快速开始)进入。
+本文适用于 v0.4.0。初次使用请看[中文快速开始](../README.zh-CN.md#快速开始)，老用户升级前请看[备份与恢复](#全库备份与恢复)和[中文更新日志](../CHANGELOG.md)。
 
 ## 要求与安装
 
@@ -323,7 +323,7 @@ uv run --frozen --no-sync ragdb-gui --config D:/restored-library/config.toml
 
 备份包含所有已入库正文、向量及旧命名空间、对话、学习产物、业务日志和不含密钥的配置。库外原文件与模型缓存不复制，原始路径/URL仍作为来源引用；换机器后需重新配置密钥和模型服务。创建时暂停资料写入；恢复时逐文件校验SHA256与SQLite完整性，失败不发布新目录。备份文件含资料正文，请保存在你信任的位置。
 
-当前源码将 SQLite 结构升级到第 8 版，新增学习引用摘录。首次升级前，用原版本创建并校验备份，关闭其他写入程序。恢复时请先确认当前登录账号，程序会将副本放入 `<目标>/accounts/<当前账号 UUID>/`，根目录生成使用当前认证配置的 `config.toml`。恢复时核对活动向量、资料版本和数量，必要时在副本修复全文索引。归档原件保持不变。需要回到老版本时，请用匹配版本和升级前的副本，避免让老程序写入第 8 版数据库。
+v0.4.0 将 SQLite 结构升级到第 8 版，新增学习引用摘录。首次升级前，用原版本创建并校验备份，关闭其他写入程序。恢复时请先确认当前登录账号，程序会将副本放入 `<目标>/accounts/<当前账号 UUID>/`，根目录生成使用当前认证配置的 `config.toml`。恢复时核对活动向量、资料版本和数量，必要时在副本修复全文索引。归档原件保持不变。需要回到老版本时，请用匹配版本和升级前的副本，避免让老程序写入第 8 版数据库。
 
 ### 检索质量评估
 
@@ -365,9 +365,17 @@ uv run --frozen --no-sync ragdb --config config.local.toml evaluate run my-repor
 
 ### Windows 安装版
 
-当前版本 **v0.3.0** 在 v0.2.0 的模型连接、实时问答、会话管理、导入记录、概览刷新、邮箱认证和账号管理之上，新增回答证据筛选与引用定位、检索诊断日志、运行时嵌入与重排复用、CLI 运行时生命周期收尾、窄窗口与高缩放布局适配，并公开检索质量基线。
+从 [GitHub Release v0.4.0](https://github.com/Qorq-byte/RAG-desktop/releases/tag/v0.4.0) 下载 [Windows x64 安装包](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.4.0/RAGDB-0.4.0-windows-x64-setup.exe)和 [SHA256SUMS.txt](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.4.0/SHA256SUMS.txt)。安装程序未签名。把两个文件放在同一目录，在该目录打开 PowerShell 运行以下检查。哈希不同请停止安装，重新核对发布来源、文件名和版本。
 
-从 [GitHub Release v0.3.0](https://github.com/Qorq-byte/RAG-desktop/releases/tag/v0.3.0) 获取[Windows x64安装包](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.3.0/RAGDB-0.3.0-windows-x64-setup.exe)和[SHA256校验文件](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.3.0/SHA256SUMS.txt)。关闭旧版 RAGDB 后运行安装程序，沿用原安装目录，无需先卸载；默认用户配置和旧知识库目录保留。v0.2.0 起按账号建立独立本机资料目录，旧版未归属账号的资料不会自动迁移。安装后从开始菜单打开 RAGDB，无需另装 Python 或项目虚拟环境。安装目录内的 `RAGDB-CLI.exe` 提供同一套 CLI 命令。文件大小、校验值及验证边界见[v0.3.0 安装包验收](acceptance/2026-11-28-windows-installer-v0.3.0.md)。
+```powershell
+$file = 'RAGDB-0.4.0-windows-x64-setup.exe'
+$actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
+$expected = Get-Content -LiteralPath .\SHA256SUMS.txt -Encoding ASCII -Raw
+if ($expected.Trim() -cne "$actual  $file") { throw 'SHA256 mismatch' }
+"SHA256 OK  $actual"
+```
+
+升级前用旧版创建并校验备份，关闭所有 RAGDB 窗口与正在运行的命令。原位升级沿用正式应用标识，安装前核对目标是原程序目录。无需先卸载。首次打开旧库会迁移至第 8 版，未归属账号的资料不会自动分配。安装后从开始菜单打开 RAGDB，安装目录内还提供 `RAGDB-CLI.exe`，无需另装 Python。安装验证、版本与校验值详见[本版验收](acceptance/2026-12-20-windows-installer-v0.4.0.md)。
 
 程序默认安装到 `%LOCALAPPDATA%/Programs/RAGDB`，配置和资料存放在 `%LOCALAPPDATA%/RAGDB`。卸载保留资料目录。安装版提供公开的注册认证客户端配置；旧配置的认证两项均为空时，运行期间自动补用内置公开配置而不写回文件。初始嵌入配置为 Ollama `embeddinggemma:latest`；需要本机 Ollama 服务及已安装模型，也可在个人菜单 → 模型中选择其他本地模型或云端服务。模型权重、OCR 程序和模型 API 密钥不随安装包分发。恢复库可用 `RAGDB.exe --config D:/restored-library/config.toml` 打开。
 

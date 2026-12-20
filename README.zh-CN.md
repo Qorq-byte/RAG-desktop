@@ -11,21 +11,21 @@
   <img src="docs/media/citations-light.png" alt="RAGDB 问答工作台。中间是周六观星的集合时间和物品清单，右侧打开了引用 [1] 的活动指南原文。" width="1280">
 </picture>
 
-*点击回答下方的「查看 1 条引用」，就能核对集合时间和地点。上图为当前源码的原生 Qt 截图，使用虚构资料和预设回答。[浅色](docs/media/citations-light.png) · [深色](docs/media/citations-dark.png)*
+*点击回答下方的「查看 1 条引用」，就能核对集合时间和地点。上图为v0.4.0 的原生 Qt 截图，使用虚构资料和预设回答。[浅色](docs/media/citations-light.png) · [深色](docs/media/citations-dark.png)*
 
 ## 快速开始
 
 | 想做什么 | 从哪里开始 | 需要准备 |
 | --- | --- | --- |
 | 安装桌面应用 | [Windows x64 安装版](#windows-x64-安装版) | 联网注册或登录，准备模型 |
-| 使用上图的工作台 | [从源码运行](#从源码运行) | Python 3.11、[uv](https://docs.astral.sh/uv/)、Git 和 Supabase 项目 |
+| 在开发环境使用工作台 | [从源码运行](#从源码运行) | Python 3.11、[uv](https://docs.astral.sh/uv/)、Git 和 Supabase 项目 |
 | 先跑一次检索 | [离线体验](#离线体验) | 安装源码依赖后即可运行，无需账号或模型权重 |
 
-> **已有知识库请先备份。** 当前源码首次打开旧库时会将 SQLite 结构升级至第 8 版。先用原版本[创建并校验备份](docs/user-guide.md#全库备份与恢复)，保留升级前副本。回退时使用该副本，避免用旧版写入升级后的库。
+> **已有知识库请先备份。** v0.4.0 首次打开旧库时会将 SQLite 结构升级至第 8 版。先用原版本[创建并校验备份](docs/user-guide.md#全库备份与恢复)，保留升级前副本。回退时使用该副本，避免用旧版写入升级后的库。
 
 ### Windows x64 安装版
 
-下载 [v0.3.0 安装程序](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.3.0/RAGDB-0.3.0-windows-x64-setup.exe) 和 [SHA256 校验文件](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.3.0/SHA256SUMS.txt)。核对后运行安装程序，从开始菜单打开 RAGDB。安装版自带 Python 运行环境和认证客户端配置。**本文截图和新增命令对应 `main` 源码**，v0.3.0 的功能范围见[安装版说明](docs/user-guide.md#windows-安装版)。
+下载 [v0.4.0 安装程序](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.4.0/RAGDB-0.4.0-windows-x64-setup.exe) 和 [SHA256 校验文件](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.4.0/SHA256SUMS.txt)。安装包未签名，请先[核对文件哈希](docs/user-guide.md#windows-安装版)。关闭 RAGDB，升级时选择原程序目录，安装后从开始菜单打开。安装版自带 Python 运行环境和公开的认证客户端配置。详见[中文更新日志](CHANGELOG.md)和[安装验收](docs/acceptance/2026-12-20-windows-installer-v0.4.0.md)。
 
 默认安装版通过本机 Ollama 使用 `embeddinggemma:latest` 做嵌入、`qwen2.5:7b` 做问答。请先启动 Ollama 并准备相应模型，或在「个人账号 → 模型」选择其他服务。模型权重、Ollama、Tesseract 和 API 密钥需另行准备。
 

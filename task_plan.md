@@ -6,9 +6,9 @@
 
 ## 当前进度（2026-12-20）
 
-仓库保留 [v0.3.0 发布验收](docs/acceptance/2026-11-28-windows-installer-v0.3.0.md)。本轮工作区新增[改动前审计](docs/acceptance/2026-12-19-project-optimization-audit.md)和[优化与验收记录](docs/acceptance/2026-12-19-project-optimization.md)，覆盖 34 项本地问题。898 项回归通过，五组合成集已对照离线哈希、本机 BGE 和 Ollama 嵌入。当前改动尚未发布。升级前需先备份旧库。
+当前版本为 [v0.4.0](https://github.com/Qorq-byte/RAG-desktop/releases/tag/v0.4.0)。[Windows 安装验收](docs/acceptance/2026-12-20-windows-installer-v0.4.0.md)记录 899 项回归通过、隔离安装、原生窗口、安装后自检、本机 BGE 检索和卸载。升级前请保留旧库备份，详见[更新日志](CHANGELOG.md)。
 
-下一步在隔离账号、真实模型和留出语料上验证邮件与问答链路，再用独立 Windows 环境验证安装、升级和物理多屏。保持原有检索阈值，独立复核无答案误入和证据遗漏。
+本版保留[改动前审计](docs/acceptance/2026-12-19-project-optimization-audit.md)、[检索与性能对照](docs/acceptance/2026-12-19-project-optimization.md)和[v0.3.0 发布验收](docs/acceptance/2026-11-28-windows-installer-v0.3.0.md)。下一步用单独的测试账号、真实问答模型和独立语料验证邮件、拒答与引用准确率，在全新 Windows 环境验证原位升级和物理多屏。
 
 ## 历史进度（2026-10-01 至 2026-11-25）
 

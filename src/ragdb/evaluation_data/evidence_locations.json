@@ -1,0 +1,291 @@
+{
+  "name": "ragdb-evidence-locations-v1",
+  "description": "合成资料的唯一原文定位标注。一处 quote 对应一个活动片段，跨段问题须分别命中。负例没有答案。未标注大模型回答。",
+  "documents": [
+    {
+      "id": "field_manual",
+      "format": "markdown",
+      "text": "# 采集站手册\n\n## 设备登记\n登记时在蓝色标签上填写资产编号，标签贴在底座背面。\n\n## 离线采集\n断开网络后设备可保存最近 96 小时的读数，超出范围时会滚动覆盖。\n\n## 恢复连接\n网络恢复后按下同步键，等候绿色灯常亮。上传成功会生成核对清单。",
+      "metadata": {
+        "course": "野外采集"
+      }
+    },
+    {
+      "id": "lab_manual",
+      "format": "markdown",
+      "text": "# 室内采集器\n\n## 设备登记\n实验室资产编号在屏幕右上角查看。白色标签随包装归档。\n\n## 离线采集\n室内设备能保存 24 小时的读数，最后一小时自动提示。\n\n## 恢复连接\n在面板中选择导出，等待黄色灯闪烁，再连接 USB 存储器。",
+      "metadata": {
+        "course": "实验室"
+      }
+    },
+    {
+      "id": "training",
+      "format": "docx",
+      "text": "讲习日程按班次分别签到。",
+      "table": [
+        [
+          "班次",
+          "日期",
+          "教室"
+        ],
+        [
+          "野外甲班",
+          "2026-07-08",
+          "青松楼 B204"
+        ],
+        [
+          "室内乙班",
+          "2026-07-09",
+          "白桦楼 A103"
+        ]
+      ]
+    },
+    {
+      "id": "network",
+      "format": "pdf",
+      "text": "Operating instructions for the network monitor.",
+      "pages": [
+        "Network monitor start: plug in the green lead before opening the panel.",
+        "In offline mode, the monitor retains the last 48 hours of events.",
+        "To resolve LINK_503, reseat the blue cable and press the round switch."
+      ]
+    },
+    {
+      "id": "devices",
+      "format": "markdown",
+      "text": "# 探测器配件\n\n## 波形记录器\nLM932 配套的是橙色探头，校准温度为 21 摄氏度。\n\n## 环境记录器\nLM9320 配套的是白色探头，校准温度为 26 摄氏度。\n\n## 通用附件\n防尘盖存放在工具车下层。"
+    },
+    {
+      "id": "supply",
+      "text": "值班台接受工具归还。上午 8 点至 11 点开放借用，需出示培训证。"
+    },
+    {
+      "id": "notice",
+      "text": "活动场地可预约停车位。场地照明在 21 点自动熄灭，周六除外。"
+    }
+  ],
+  "queries": [
+    {
+      "id": "asset",
+      "query": "野外采集站的资产编号标签贴在哪里？",
+      "relevant": {
+        "field_manual": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "field_manual",
+          "quote": "标签贴在底座背面"
+        }
+      ]
+    },
+    {
+      "id": "window",
+      "query": "室内设备断网能保留多久的读数？",
+      "relevant": {
+        "lab_manual": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "lab_manual",
+          "quote": "室内设备能保存 24 小时的读数"
+        }
+      ]
+    },
+    {
+      "id": "scope",
+      "query": "离线可以保存多长时间的读数？",
+      "relevant": {
+        "field_manual": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "field_manual",
+          "quote": "保存最近 96 小时的读数"
+        }
+      ],
+      "filters": {
+        "course": "野外采集"
+      }
+    },
+    {
+      "id": "steps",
+      "query": "采集站断网保留多少小时？恢复后如何同步？",
+      "relevant": {
+        "field_manual": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "field_manual",
+          "quote": "保存最近 96 小时的读数"
+        },
+        {
+          "source": "field_manual",
+          "quote": "网络恢复后按下同步键"
+        }
+      ]
+    },
+    {
+      "id": "compare",
+      "query": "对比室内与野外采集站的离线记录保存时间。",
+      "relevant": {
+        "field_manual": 1,
+        "lab_manual": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "field_manual",
+          "quote": "保存最近 96 小时的读数"
+        },
+        {
+          "source": "lab_manual",
+          "quote": "室内设备能保存 24 小时的读数"
+        }
+      ]
+    },
+    {
+      "id": "where",
+      "query": "野外甲班在哪间教室签到？",
+      "relevant": {
+        "training": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "training",
+          "quote": "青松楼 B204"
+        }
+      ]
+    },
+    {
+      "id": "when",
+      "query": "2026-07-09 是哪个班参加实训？",
+      "relevant": {
+        "training": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "training",
+          "quote": "室内乙班"
+        }
+      ]
+    },
+    {
+      "id": "monitor",
+      "query": "How long does the network monitor retain offline events?",
+      "relevant": {
+        "network": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "network",
+          "quote": "last 48 hours of events"
+        }
+      ]
+    },
+    {
+      "id": "incident",
+      "query": "LINK_503 怎么处理？",
+      "relevant": {
+        "network": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "network",
+          "quote": "reseat the blue cable"
+        }
+      ]
+    },
+    {
+      "id": "before",
+      "query": "What must be connected before opening the panel?",
+      "relevant": {
+        "network": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "network",
+          "quote": "plug in the green lead"
+        }
+      ]
+    },
+    {
+      "id": "prefix",
+      "query": "LM932 的探头是什么颜色？",
+      "relevant": {
+        "devices": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "devices",
+          "quote": "LM932 配套的是橙色探头"
+        }
+      ]
+    },
+    {
+      "id": "sibling",
+      "query": "LM9320 校准温度是多少？",
+      "relevant": {
+        "devices": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "devices",
+          "quote": "校准温度为 26 摄氏度"
+        }
+      ]
+    },
+    {
+      "id": "paraphrase",
+      "query": "借用工具时需要携带哪种凭证？",
+      "relevant": {
+        "supply": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "supply",
+          "quote": "需出示培训证"
+        }
+      ]
+    },
+    {
+      "id": "off_hours",
+      "query": "周六晚上场地照明在 21 点会自动关闭吗？",
+      "relevant": {
+        "notice": 1
+      },
+      "relevant_chunks": [
+        {
+          "source": "notice",
+          "quote": "场地照明在 21 点自动熄灭，周六除外"
+        }
+      ]
+    },
+    {
+      "id": "missing-code",
+      "query": "LINK_502 的恢复措施是什么？",
+      "expect_no_answer": true
+    },
+    {
+      "id": "missing-product",
+      "query": "LM931 配套什么颜色的探头？",
+      "expect_no_answer": true
+    },
+    {
+      "id": "missing-specific",
+      "query": "野外采集站支持哪种电池？",
+      "expect_no_answer": true
+    },
+    {
+      "id": "missing-scope",
+      "query": "蓝色标签贴在哪里？",
+      "expect_no_answer": true,
+      "filters": {
+        "course": "海洋监测"
+      }
+    },
+    {
+      "id": "missing-english",
+      "query": "What is the price of the orange sensor?",
+      "expect_no_answer": true
+    }
+  ]
+}

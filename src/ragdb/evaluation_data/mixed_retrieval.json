@@ -1,0 +1,287 @@
+{
+  "name": "ragdb-mixed-retrieval-audit-v1",
+  "description": "仅使用合成的实训中心资料。文档级标注，未标注切片或模型回答。d10/d11 正文相同且来源不同，集合及会话切换需独立集成测试。",
+  "documents": [
+    {
+      "id": "d01",
+      "text": "新生培训手册。XT42 是便携光谱分析仪，配套紫外探头。校准前须完成五分钟预热。",
+      "metadata": {
+        "course": "光学",
+        "date": "2026-03-01"
+      }
+    },
+    {
+      "id": "d02",
+      "text": "XT420 是台式光谱工作站，配套红外探头。校准前须完成二十分钟预热。",
+      "metadata": {
+        "course": "光学",
+        "date": "2026-03-01"
+      }
+    },
+    {
+      "id": "d03",
+      "text": "实训部通知，Alpha 课程费用 1200 元，含纸质操作讲义。退款请到财务窗口办理。",
+      "metadata": {
+        "course": "光学",
+        "date": "2026-05-31",
+        "tags": [
+          "春季",
+          "收费"
+        ]
+      }
+    },
+    {
+      "id": "d04",
+      "text": "实训部通知，Beta 课程费用 800 元，含纸质操作讲义。退款请到财务窗口办理。",
+      "metadata": {
+        "course": "电工",
+        "date": "2026-05-31",
+        "tags": [
+          "春季",
+          "收费"
+        ]
+      }
+    },
+    {
+      "id": "d05",
+      "format": "markdown",
+      "text": "# 资料恢复指南\n\n## 电源故障\n突然断电时，控制器会把进度写入备用存储器。\n\n## 重新启动\n下次开机时，按面板上的蓝色按钮恢复上次进度。"
+    },
+    {
+      "id": "d06",
+      "text": "控制器固件版本 3.12 采用 USB 方式导出日志。校验超时时，重试上限为 8 次。",
+      "metadata": {
+        "date": "2026-10-09"
+      }
+    },
+    {
+      "id": "d07",
+      "text": "控制器固件版本 3.2 采用串口方式导出日志。校验超时时，重试上限为 2 次。",
+      "metadata": {
+        "date": "2025-10-09"
+      }
+    },
+    {
+      "id": "d08",
+      "format": "docx",
+      "text": "暑期实训日程按下表执行，遇节假日顺延。",
+      "table": [
+        [
+          "日期",
+          "课程",
+          "教室"
+        ],
+        [
+          "2026-07-06",
+          "传感器标定",
+          "B302"
+        ],
+        [
+          "2026-07-07",
+          "数据采集",
+          "C405"
+        ]
+      ]
+    },
+    {
+      "id": "d09",
+      "format": "pdf",
+      "text": "When ARC_209 occurs, the backup reader uses its internal power supply.\nRestart the reader after thirty seconds."
+    },
+    {
+      "id": "d10",
+      "format": "markdown",
+      "text": "# 借用制度\n\n配件归还地点为东门服务台，归还时出示借用单。",
+      "metadata": {
+        "author": "东区"
+      }
+    },
+    {
+      "id": "d11",
+      "format": "markdown",
+      "text": "# 借用制度\n\n配件归还地点为东门服务台，归还时出示借用单。",
+      "metadata": {
+        "author": "南区"
+      }
+    },
+    {
+      "id": "d12",
+      "text": "培训中心车辆停放登记在西门办理，每周二暂停登记。停车费用 5 元。"
+    },
+    {
+      "id": "d13",
+      "text": "命令行采集程序。使用 --dry-run 验证采集计划，使用 --resume 继续中断任务。"
+    },
+    {
+      "id": "d14",
+      "text": "Portal reference. HTTP 429 indicates excessive requests. Wait 60 seconds before retrying."
+    },
+    {
+      "id": "d15",
+      "text": "Portal reference. HTTP 403 indicates missing permissions. Contact your course administrator."
+    }
+  ],
+  "queries": [
+    {
+      "id": "short_mixed",
+      "query": "请问 XT42 是什么？",
+      "relevant": {
+        "d01": 1
+      }
+    },
+    {
+      "id": "short_fee",
+      "query": "请问 Alpha 费用是多少？",
+      "relevant": {
+        "d03": 1
+      }
+    },
+    {
+      "id": "close_name",
+      "query": "XT420 需要多长时间预热？",
+      "relevant": {
+        "d02": 1
+      }
+    },
+    {
+      "id": "two_sources",
+      "query": "Alpha 和 Beta 两门课各收多少学费？",
+      "relevant": {
+        "d03": 1,
+        "d04": 1
+      }
+    },
+    {
+      "id": "cross_section",
+      "query": "设备突然停电后，下次开机怎样继续原来的进度？",
+      "relevant": {
+        "d05": 1
+      }
+    },
+    {
+      "id": "paraphrase",
+      "query": "仪器意外失去供电后怎么找回工作状态？",
+      "relevant": {
+        "d05": 1
+      }
+    },
+    {
+      "id": "version",
+      "query": "固件 3.12 用什么方式导出日志？",
+      "relevant": {
+        "d06": 1
+      }
+    },
+    {
+      "id": "version_earlier",
+      "query": "固件 3.2 校验超时后能重试几次？",
+      "relevant": {
+        "d07": 1
+      }
+    },
+    {
+      "id": "date_range",
+      "query": "控制器固件导出日志",
+      "filters": {
+        "date_from": "2026-01-01",
+        "date_to": "2026-10-09"
+      },
+      "relevant": {
+        "d06": 1
+      }
+    },
+    {
+      "id": "course_scope",
+      "query": "课程费用",
+      "filters": {
+        "course": "电工",
+        "tags": [
+          "春季",
+          "收费"
+        ]
+      },
+      "relevant": {
+        "d04": 1
+      }
+    },
+    {
+      "id": "docx_table",
+      "query": "2026-07-06 传感器标定课在哪间教室？",
+      "relevant": {
+        "d08": 1
+      }
+    },
+    {
+      "id": "english",
+      "query": "What is the wait before restarting the reader after ARC_209?",
+      "relevant": {
+        "d09": 1
+      }
+    },
+    {
+      "id": "duplicate",
+      "query": "配件归还地点",
+      "relevant": {
+        "d10": 1,
+        "d11": 1
+      }
+    },
+    {
+      "id": "duplicate_filtered",
+      "query": "配件归还地点",
+      "filters": {
+        "author": "东区"
+      },
+      "relevant": {
+        "d10": 1
+      }
+    },
+    {
+      "id": "exact_flag",
+      "query": "--dry-run 怎么用？",
+      "relevant": {
+        "d13": 1
+      }
+    },
+    {
+      "id": "status",
+      "query": "What should I do after HTTP 429?",
+      "relevant": {
+        "d14": 1
+      }
+    },
+    {
+      "id": "unknown_flag",
+      "query": "--resume-all 应该怎么使用？",
+      "expect_no_answer": true
+    },
+    {
+      "id": "unknown_code",
+      "query": "How to recover from ARC_210?",
+      "expect_no_answer": true
+    },
+    {
+      "id": "status_absent",
+      "query": "What should I do after HTTP 502?",
+      "expect_no_answer": true
+    },
+    {
+      "id": "out_of_scope",
+      "query": "Alpha 课程费用",
+      "filters": {
+        "author": "西区"
+      },
+      "expect_no_answer": true
+    },
+    {
+      "id": "unrelated",
+      "query": "周末海边潮汐表几点涨潮？",
+      "expect_no_answer": true
+    },
+    {
+      "id": "hard_negative",
+      "query": "停车费用可以使用支付宝支付吗？",
+      "expect_no_answer": true
+    }
+  ]
+}

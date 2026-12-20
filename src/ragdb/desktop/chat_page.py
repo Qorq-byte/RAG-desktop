@@ -5,8 +5,10 @@ from html import escape
 from time import monotonic
 from uuid import uuid4
 
-from PySide6.QtCore import QThreadPool, QTimer, Qt, Signal, Slot
-from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import QSignalBlocker, QThreadPool, QTimer, Qt, Signal, Slot
+from PySide6.QtWidgets import (
+    QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
+)
 
 from ragdb.desktop.components import PageShell
 from ragdb.desktop.chat_widgets import ConversationView, QuestionEditor
@@ -16,6 +18,7 @@ from ragdb.infrastructure.chat.streaming import StreamingUnsupported
 
 
 class ChatPage(PageShell):
+    stack_compact_actions = False
     details_requested = Signal(str)
     busy_changed = Signal(bool)
     collection_switch_requested = Signal()
@@ -43,6 +46,8 @@ class ChatPage(PageShell):
         bar.addWidget(QLabel("会话"))
         self.sessions = QComboBox()
         self.sessions.setMinimumWidth(180)
+        self.sessions.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.sessions.setAccessibleName("选择历史会话")
         self.sessions.currentIndexChanged.connect(self.select_session)
         bar.addWidget(self.sessions, 1)
         self.manage_sessions = QPushButton("管理会话")
@@ -56,40 +61,48 @@ class ChatPage(PageShell):
         self.latest.hide()
         self.latest.clicked.connect(self.transcript.jump_to_latest)
         self.transcript.following_changed.connect(lambda following: self.latest.setVisible(not following))
-        layout.addWidget(self.latest)
+        self.actions.insertWidget(0, self.latest)
         composer = QFrame()
         composer.setProperty("card", True)
-        form = QVBoxLayout(composer)
-        collection_row = QHBoxLayout()
+        form = QGridLayout(composer)
+        form.setColumnStretch(0, 1)
+        form.setVerticalSpacing(4)
         self.collection_label = QLabel("当前提问集合：未选择")
         self.collection_label.setTextFormat(Qt.TextFormat.PlainText)
-        self.collection_label.setWordWrap(True)
+        self.collection_label.setWordWrap(False)
         self.collection_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.collection_label.setStyleSheet("font-size: 14px; font-weight: 600;")
         self.switch_collection = QPushButton("选择集合")
         self.switch_collection.setAccessibleName("选择或切换当前提问集合")
         self.switch_collection.clicked.connect(self.request_collection_switch)
-        collection_row.addWidget(self.collection_label, 1)
-        collection_row.addWidget(self.switch_collection)
-        form.addLayout(collection_row)
+        form.addWidget(self.collection_label, 0, 0)
+        form.addWidget(self.switch_collection, 0, 1)
         self.question = QuestionEditor()
         self.question.setPlaceholderText("向当前知识集合提问…")
         self.question.returnPressed.connect(self.ask)
-        form.addWidget(self.question)
-        row = QHBoxLayout()
+        form.addWidget(self.question, 1, 0)
         self.feedback = QLabel("Enter 发送 · Shift+Enter 换行")
+        self.feedback.setTextFormat(Qt.TextFormat.PlainText)
+        self.feedback.setWordWrap(True)
         self.feedback.setProperty("muted", True)
-        row.addWidget(self.feedback, 1)
+        form.addWidget(self.feedback, 2, 0, 1, 2)
         self.ask_button = QPushButton("发送")
         self.ask_button.setProperty("primary", True)
         self.ask_button.clicked.connect(self.send_or_stop)
-        row.addWidget(self.ask_button)
-        form.addLayout(row)
+        form.addWidget(self.ask_button, 1, 1)
         layout.addWidget(composer)
         self.set_content(content)
         self._timer = QTimer(self)
         self._timer.setInterval(75)
         self._timer.timeout.connect(self._flush)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        short = self.height() < 535
+        self.subtitle.setVisible(not short)
+        # Keep two lines available while reserving room for the response and
+        # navigation even on short landscape displays.
+        self.question.setFixedHeight(max(58 if short else 80, self.question.fontMetrics().height() * 2 + 18))
 
     @property
     def busy(self):
@@ -112,7 +125,12 @@ class ChatPage(PageShell):
         self.switch_collection.setText("切换集合" if collection_id is not None else "选择集合")
         self.manage_sessions.setEnabled(collection_id is not None)
         if changed:
-            self.feedback.setText("后续问题将使用当前所选集合" if collection_id is not None else "请先选择知识集合")
+            if collection_id is None:
+                self.feedback.setText("请先选择知识集合")
+            elif self.session_id is None:
+                self.feedback.setText("Enter 发送 · Shift+Enter 换行")
+            else:
+                self.feedback.setText("后续问题仅检索当前所选集合")
         self.refresh_sessions()
 
     def request_collection_switch(self):
@@ -120,26 +138,45 @@ class ChatPage(PageShell):
             self.collection_switch_requested.emit()
 
     def refresh_sessions(self):
-        self.sessions.blockSignals(True)
-        self.sessions.clear()
-        self.sessions.addItem("新会话", None)
-        if self.collection_id:
-            for session in self.runtime.conversations.list_for_collection(self.collection_id):
-                self.sessions.addItem(session.title or str(session.id), session.id)
-        if self.session_id:
-            if not any(self.sessions.itemData(i) == self.session_id for i in range(self.sessions.count())):
-                session = self.runtime.conversations.get(self.session_id)
-                title = (session.title or str(session.id)) if session else "当前会话（已不可用）"
-                self.sessions.addItem(title, self.session_id)
-                self.sessions.setItemData(
-                    self.sessions.count() - 1, "当前会话保持不变，历史记录保存在创建时的集合中。", Qt.ItemDataRole.ToolTipRole,
-                )
-            # QVariant compares opaque Python UUID objects by identity, while
-            # repository reads create equal but distinct UUID instances.
-            selected = next((i for i in range(self.sessions.count())
-                             if self.sessions.itemData(i) == self.session_id), 0)
-            self.sessions.setCurrentIndex(selected)
-        self.sessions.blockSignals(False)
+        # Include the active conversation even when it is archived in a different
+        # collection or outside the recent list. An absent ID must not be reused.
+        try:
+            repository = self.runtime.conversations
+            sessions = list(repository.list_for_collection(self.collection_id)) if self.collection_id else []
+            if self.session_id and not any(item.id == self.session_id for item in sessions):
+                current = repository.get(self.session_id)
+                if current is not None:
+                    sessions.append(current)
+                else:
+                    self.session_id = None
+                    self._clear_conversation_display()
+                    self.feedback.setText("原会话已删除，可开始新会话")
+        except Exception:
+            # Never leave another collection's choices in the selector. A failed
+            # read alone does not prove that an ongoing conversation was deleted.
+            self.feedback.setText("读取会话失败，请刷新集合后重试")
+            with QSignalBlocker(self.sessions):
+                self.sessions.clear()
+                self.sessions.addItem("新会话", None)
+                if self.session_id:
+                    self.sessions.addItem("当前会话（列表暂不可用）", self.session_id)
+                    self.sessions.setCurrentIndex(1)
+            return
+        with QSignalBlocker(self.sessions):
+            self.sessions.clear()
+            self.sessions.addItem("新会话", None)
+            for session in sessions:
+                title = session.title or str(session.id)
+                if session.collection_id != self.collection_id:
+                    title = f"跨集合继续 · {title}"
+                self.sessions.addItem(title, session.id)
+                if session.id == self.session_id:
+                    self.sessions.setCurrentIndex(self.sessions.count() - 1)
+                    if session.collection_id != self.collection_id:
+                        self.sessions.setItemData(
+                            self.sessions.currentIndex(), "仅检索当前集合，历史保存在创建会话时的集合中。",
+                            Qt.ItemDataRole.ToolTipRole,
+                        )
 
     def _add_bubble(self, role, text=""):
         bubble = self.transcript.add_message(role, text)
@@ -149,21 +186,39 @@ class ChatPage(PageShell):
     def select_session(self, _index):
         if self.busy:
             return
-        self.session_id = self.sessions.currentData()
+        target = self.sessions.currentData()
+        history = []
+        if target:
+            try:
+                repository = self.runtime.conversations
+                for message in repository.list_messages(target):
+                    citations = repository.list_citations(message.id) if message.role.value == "assistant" else ()
+                    history.append((message, citations))
+                if not history and repository.get(target) is None:
+                    self.refresh_sessions()
+                    self.feedback.setText("所选会话已删除，请选择其他会话")
+                    return
+            except Exception:
+                with QSignalBlocker(self.sessions):
+                    previous = next((i for i in range(self.sessions.count())
+                                     if self.sessions.itemData(i) == self.session_id), 0)
+                    self.sessions.setCurrentIndex(previous)
+                self.feedback.setText("读取会话失败，请重新选择或刷新集合")
+                return
+        self.session_id = target
         self._clear_conversation_display()
-        if self.session_id:
-            for message in self.runtime.conversations.list_messages(self.session_id):
-                bubble = self._add_bubble(message.role.value, message.content)
-                if message.role.value == "assistant":
-                    bubble.set_citations(self.runtime.conversations.list_citations(message.id))
+        for message, citations in history:
+            bubble = self._add_bubble(message.role.value, message.content)
+            if citations:
+                bubble.set_citations(citations)
+        self.feedback.setText("Enter 发送 · Shift+Enter 换行")
 
     def new_session(self):
         if self.busy:
             return
         self.session_id = None
-        self.sessions.blockSignals(True)
-        self.sessions.setCurrentIndex(0)
-        self.sessions.blockSignals(False)
+        with QSignalBlocker(self.sessions):
+            self.sessions.setCurrentIndex(0)
         self._clear_conversation_display()
         self.question.setFocus()
 
@@ -210,6 +265,8 @@ class ChatPage(PageShell):
             self.feedback.setText("请先选择知识集合")
             return
         if not question:
+            self.feedback.setText("请输入问题后发送")
+            self.question.setFocus()
             return
         self.question.clear()
         self._add_bubble("user", question)
@@ -317,6 +374,8 @@ class ChatPage(PageShell):
         self._bubble.state.setText(self._bubble.state.text() + "\n" + error)
         self._bubble.retry.show()
         self.feedback.setText("可在回答下重试，或输入新的问题")
+        if self.session_id:
+            self.refresh_sessions()
 
     @Slot(object)
     def _finished(self, token):

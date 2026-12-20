@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication, QLineEdit
 
 from ragdb.application.model_settings import ModelSettingsService
 from ragdb.application.embedding_rebuild import EmbeddingRebuildCancelled, EmbeddingRebuildProgress
-from ragdb.config import AppSettings, StorageSettings, EmbeddingSettings, load_settings
+from ragdb.config import AppSettings, StorageSettings, load_settings
 from ragdb.desktop.model_settings_page import ModelSettingsPage
 from ragdb.desktop.window import MainWindow, PAGES
 from ragdb.infrastructure.database import SQLiteDatabase
@@ -291,6 +291,87 @@ def test_ollama_list_retains_manual_selection(page, monkeypatch):
     assert page.chat.local_model.findText("installed-a") >= 0
 
 
+@pytest.mark.parametrize("section", ["chat", "embedding"])
+def test_discovery_can_fill_a_blank_model_but_rejects_bad_addresses(page, monkeypatch, section):
+    form = getattr(page, section)
+    if section == "embedding":
+        form.provider.setCurrentIndex(form.provider.findData("ollama"))
+    prefix = "ollama" if section == "embedding" else "local"
+    box = form.fields[prefix + "_model"]
+    box.setCurrentText("")
+    calls = []
+
+    def discover(url, timeout):
+        calls.append(url)
+        return ["available"]
+
+    monkeypatch.setattr(page.service, "ollama_models", discover)
+    form.refresh_models.click()
+    finish(page)
+    assert calls == ["http://127.0.0.1:11434"]
+    assert box.findText("available") >= 0
+    assert box.currentText() == ""  # Discovery must not choose a model for the user.
+    form.fields[prefix + "_base_url"].setText("http://name:secret@example.test/")
+    form.refresh_models.click()
+    finish(page)
+    assert len(calls) == 1
+    assert "地址" in page.feedback.text() and "secret" not in page.feedback.text()
+
+
+def test_save_local_model_does_not_store_inactive_cloud_draft(page):
+    original = page.chat.fields["cloud_base_url"].text()
+    page.chat.provider.setCurrentIndex(page.chat.provider.findData("cloud"))
+    page.chat.fields["cloud_base_url"].setText("https://temporary.invalid/v1")
+    page.chat.key.setText("unsaved-hidden-key")
+    page.chat.provider.setCurrentIndex(page.chat.provider.findData("local"))
+    page.chat.local_model.setCurrentText("local-model")
+    page.chat.apply.click()
+    finish(page)
+    assert page.runtime.settings.chat.local_model == "local-model"
+    assert not page.service.credentials.values
+    assert page.service.load().chat.cloud_base_url == original
+    assert "unsaved-hidden-key" not in page.service.config_path.read_text(encoding="utf-8")
+
+
+def test_typing_in_settings_does_not_query_collections_or_expose_raw_field_names(page, monkeypatch):
+    from ragdb.infrastructure.database import SQLiteCollectionRepository
+
+    calls = []
+    monkeypatch.setattr(SQLiteCollectionRepository, "list_all", lambda *_: calls.append("list") or [])
+    monkeypatch.setattr(SQLiteCollectionRepository, "count", lambda *_: calls.append("count") or 0)
+    for model in ("new", "new-model", "new-model-v2"):
+        page.embedding.local_model.setCurrentText(model)
+    assert not calls
+    for form in (page.chat, page.embedding):
+        assert "必填" in form.fields["cloud_base_url"].accessibleName()
+        assert "可选" in form.fields["cloud_timeout_seconds"].accessibleName()
+        assert "密钥" in form.key.accessibleName()
+        assert all("_" not in field.accessibleName() for field in form.fields.values())
+
+
+def test_settings_job_reported_even_on_another_page(page, monkeypatch):
+    window = MainWindow(page.runtime)
+    started, release = Event(), Event()
+    form_page = window.model_settings_page
+
+    def probe(_candidate):
+        started.set()
+        assert release.wait(5)
+
+    monkeypatch.setattr(form_page.service, "test_chat", probe)
+    try:
+        window.navigation.select_page(6)
+        form_page.chat.test.click()
+        assert started.wait(3)
+        window.navigation.select_page(0)
+        assert window.top_bar.task_status.text() == "正在测试连接"
+    finally:
+        release.set()
+        finish(form_page)
+        window.close()
+    assert window.top_bar.task_status.text() == "后台空闲"
+
+
 def test_ollama_embedding_form_refresh_and_candidate(page, monkeypatch):
     form = page.embedding
     form.provider.setCurrentIndex(form.provider.findData("ollama"))
@@ -360,8 +441,8 @@ def test_embedding_test_apply_restart_and_key_rotation(page, monkeypatch):
     calls = []
     def respond(request, timeout):
         body = json.loads(request.data)
-        calls.append((request.full_url, request.headers["Authorization"], body["model"]))
-        if request.headers["Authorization"] == "Bearer invalid-key":
+        calls.append((request.full_url, request.get_header("Authorization"), body["model"]))
+        if request.get_header("Authorization") == "Bearer invalid-key":
             raise HTTPError(request.full_url, 401, "private-response", {}, BytesIO())
         return BytesIO(json.dumps({"data": [{"index": i, "embedding": [0.1, 0.2]} for i, _ in enumerate(body["input"])]}).encode())
     monkeypatch.setattr("ragdb.infrastructure.embeddings.openai_compatible.urlopen", respond)
@@ -400,6 +481,7 @@ def test_embedding_test_apply_restart_and_key_rotation(page, monkeypatch):
     assert page.service.credentials.get(f"embedding.{fingerprint}.cloud_api_key") == "rotated-key"
     assert page.runtime.embedding_namespace == before_namespace
     assert page.service.config_path.read_bytes() == before_config
+    assert page.runtime.search_service().embedding_provider.api_key == "rotated-key"
     restarted = ApplicationRuntime.from_config(page.service.config_path)
     active, _, _ = restarted._embedding_context()
     create_embedding_provider(active).embed_texts(["query after restart"])

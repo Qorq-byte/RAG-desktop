@@ -41,20 +41,29 @@ class QuestionEditor(QTextEdit):
         self.setPlainText(text)
 
 
-class MessageText(QTextBrowser):
+class ModelText(QTextBrowser):
+    """Display generated Markdown without fetching local files or network resources."""
+
+    def __init__(self):
+        super().__init__()
+        self.setOpenLinks(False)
+        self.setOpenExternalLinks(False)
+
+    def loadResource(self, resource_type, name):
+        return None
+
+    def set_model_text(self, text: str):
+        self.document().setMarkdown(text, QTextDocument.MarkdownFeature.MarkdownNoHTML)
+
+
+class MessageText(ModelText):
     def __init__(self):
         super().__init__()
         self.setObjectName("chatMessageText")
-        self.setOpenLinks(False)
-        self.setOpenExternalLinks(False)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.document().documentLayout().documentSizeChanged.connect(self.fit_height)
-
-    def loadResource(self, resource_type, name):
-        # Model output must never load file:// or remote images/resources.
-        return None
 
     def fit_height(self, *_):
         self.setFixedHeight(max(34, int(self.document().size().height()) + 14))
@@ -116,7 +125,7 @@ class MessageBubble(QFrame):
         if self.role == "user":
             self.body.setPlainText(content)
         else:
-            self.body.document().setMarkdown(content, QTextDocument.MarkdownFeature.MarkdownNoHTML)
+            self.body.set_model_text(content)
         self.body.fit_height()
         self.copy_button.setEnabled(bool(content))
 
@@ -189,11 +198,12 @@ class ConversationView(QScrollArea):
     def clear(self):
         for bubble in self.messages:
             row = bubble.parentWidget()
+            row.hide()
             self.layout.removeWidget(row)
             row.deleteLater()
         self.messages.clear()
         self.empty.show()
-        self.following = True
+        self.jump_to_latest()
 
     def _range_changed(self, *_):
         if self.following:

@@ -32,8 +32,8 @@ class RobotsPolicy:
             try:
                 response = self.client.get(location, follow_redirects=False)
                 response.raise_for_status()
-            except httpx.HTTPError as exc:
-                raise WebCrawlError(url, f"无法获取 robots.txt：{exc}") from exc
+            except (httpx.HTTPError, httpx.InvalidURL):
+                raise WebCrawlError(url, "无法获取 robots.txt，已停止抓取。请检查网站和网络连接。") from None
             policy = robotparser.RobotFileParser()
             policy.set_url(location)
             policy.parse(response.text.splitlines())

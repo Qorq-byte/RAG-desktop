@@ -27,16 +27,29 @@ class CrawledPage:
 def normalize_url(url: str) -> str:
     """Normalize an HTTP(S) URL without changing its query semantics."""
 
-    parsed = urlsplit(url)
+    try:
+        parsed = urlsplit(url)
+        port = parsed.port
+    except ValueError:
+        raise WebCrawlError(url, "网址格式无效，请检查主机和端口。") from None
     scheme = parsed.scheme.lower()
-    if scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+    if (
+        scheme not in {"http", "https"} or not parsed.hostname or "@" in parsed.netloc
+        or "\\" in parsed.netloc or any(c.isspace() for c in parsed.netloc)
+    ):
         raise WebCrawlError(url, "仅支持不含凭据的 HTTP(S) URL")
     hostname = parsed.hostname.lower()
-    port = parsed.port
+    if ":" in hostname:
+        hostname = f"[{hostname}]"
     default_port = (scheme == "http" and port == 80) or (scheme == "https" and port == 443)
     netloc = hostname if port is None or default_port else f"{hostname}:{port}"
     path = parsed.path or "/"
-    return urlunsplit((scheme, netloc, path, parsed.query, ""))
+    normalized = urlunsplit((scheme, netloc, path, parsed.query, ""))
+    try:
+        httpx.URL(normalized)
+    except (httpx.InvalidURL, ValueError):
+        raise WebCrawlError(url, "网址格式无效。") from None
+    return normalized
 
 
 def same_origin(left: str, right: str) -> bool:
@@ -65,6 +78,7 @@ class WebCrawler:
         self.clock = clock
         self.sleep = sleep
         self._last_request_at: float | None = None
+        self.check_cancel: Callable[[], None] = lambda: None
 
     def close(self) -> None:
         if self._owns_client:
@@ -72,12 +86,16 @@ class WebCrawler:
 
     def crawl(self, start_url: str) -> tuple[CrawledPage, ...]:
         start = normalize_url(start_url)
-        queue: deque[tuple[str, int]] = deque([(start, 0)])
+        queue: deque[tuple[str, int, int]] = deque([(start, 0, 0)])
+        # Disallowed, redirected and non-HTML pages don't count toward max_pages.
+        # Bound the discovery queue too, including when no page is accepted.
+        discovery_limit = 10 + self.settings.max_pages * 10
         queued = {start}
         visited: set[str] = set()
         pages: list[CrawledPage] = []
         while queue and len(pages) < self.settings.max_pages:
-            url, depth = queue.popleft()
+            self.check_cancel()
+            url, depth, redirects = queue.popleft()
             if url in visited:
                 continue
             visited.add(url)
@@ -88,8 +106,10 @@ class WebCrawler:
             if final_url is None:
                 continue
             if response.is_redirect:
-                if final_url not in visited and final_url not in queued:
-                    queue.appendleft((final_url, depth))
+                if redirects >= 8:
+                    raise WebCrawlError(url, "重定向次数过多，已停止抓取。")
+                if final_url not in queued and len(queued) < discovery_limit:
+                    queue.appendleft((final_url, depth, redirects + 1))
                     queued.add(final_url)
                 continue
             if final_url != url and final_url in visited:
@@ -101,9 +121,11 @@ class WebCrawler:
             if depth == self.settings.max_depth:
                 continue
             for href in extracted.links:
+                if len(queued) >= discovery_limit:
+                    break
                 candidate = self._linked_url(final_url, href)
                 if candidate and candidate not in queued and candidate not in visited:
-                    queue.append((candidate, depth + 1))
+                    queue.append((candidate, depth + 1, 0))
                     queued.add(candidate)
         return tuple(pages)
 
@@ -114,6 +136,7 @@ class WebCrawler:
             if wait > 0:
                 self.sleep(wait)
         for attempt in range(self.settings.retry_count + 1):
+            self.check_cancel()
             try:
                 response = self.client.get(url, follow_redirects=False)
                 if response.is_redirect:
@@ -123,7 +146,10 @@ class WebCrawler:
             except (httpx.RequestError, httpx.HTTPStatusError) as exc:
                 retryable = isinstance(exc, httpx.RequestError) or exc.response.status_code >= 500
                 if not retryable or attempt == self.settings.retry_count:
-                    raise WebCrawlError(url, f"请求失败：{exc}") from exc
+                    reason = (f"服务器返回 HTTP {exc.response.status_code}。"
+                              if isinstance(exc, httpx.HTTPStatusError)
+                              else "请求失败，请检查网络、地址和超时设置。")
+                    raise WebCrawlError(url, reason) from None
                 self.sleep(0.25 * (2 ** attempt))
         self._last_request_at = self.clock()
         return response
@@ -133,7 +159,10 @@ class WebCrawler:
             location = response.headers.get("location")
             if not location:
                 raise WebCrawlError(requested, "重定向缺少目标地址")
-            target = normalize_url(urljoin(requested, location))
+            try:
+                target = normalize_url(urljoin(requested, location))
+            except ValueError:
+                raise WebCrawlError(requested, "重定向目标格式无效。") from None
             if not same_origin(start, target):
                 return None
             return target
@@ -144,6 +173,6 @@ class WebCrawler:
     def _linked_url(self, base: str, href: str) -> str | None:
         try:
             candidate = normalize_url(urljoin(base, href))
-        except WebCrawlError:
+        except (WebCrawlError, ValueError):
             return None
         return candidate if same_origin(base, candidate) else None

@@ -1,90 +1,132 @@
 # RAGDB
 
+**English** · [简体中文](README.zh-CN.md)　|　[Quick start](#quick-start) · [User guide in Chinese](docs/user-guide.md) · [75-second tour](docs/acceptance/2026-12-19-ui/ragdb-tour.mp4) · [Releases](https://github.com/Qorq-byte/RAG-desktop/releases)
+
 [![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/release/python-3110/) [![PySide6](https://img.shields.io/badge/UI-PySide6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython/) [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/Qorq-byte/RAG-desktop?display_name=tag)](https://github.com/Qorq-byte/RAG-desktop/releases) [![Windows](https://img.shields.io/badge/platform-Windows%20x64-0078D6?logo=windows&logoColor=white)](https://github.com/Qorq-byte/RAG-desktop/releases)
 
-**A local-first desktop RAG knowledge base for importing, searching, citing, and learning from your own documents.**
+**Search your documents, ask follow-up questions and check the original passage beside the answer.** RAGDB is a desktop knowledge base that combines vector and keyword search. It selects passages from the current collection before asking a chat model to cite them. You can also search and read the passages without a chat model.
 
-[简体中文](README.zh-CN.md) · [User guide](docs/user-guide.md) · [Releases](https://github.com/Qorq-byte/RAG-desktop/releases) · [Project status](task_plan.md)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/citations-dark.png">
+  <img src="docs/media/citations-light.png" alt="RAGDB shows an answer about a stargazing trip beside citation [1], the original guide with the meeting time, location and packing list." width="1280">
+</picture>
 
-RAGDB is a Python and PySide6 application with a shared desktop and CLI core. It imports local files, directories, web pages, and public GitHub repositories, then builds a hybrid vector and keyword index. You can inspect source passages, ask evidence-bound questions, and generate study artifacts while keeping the library on your machine.
-
-## Highlights
-
-- Local collections for courses, projects, and research topics
-- TXT, Markdown, PDF, DOCX, PPTX, and supported source files
-- Web pages, public GitHub repositories, directory watching, and metadata filters
-- Hybrid semantic and SQLite FTS retrieval with optional reranking
-- Source-aware answers with citation snapshots and guarded evidence selection
-- Persistent conversations, summaries, outlines, notes, quizzes, and flashcards
-- Separate embedding and chat model settings for local Ollama, Sentence Transformers, and OpenAI-compatible services
-- Atomic embedding rebuilds, stale-index maintenance, backups, diagnostics, and operation logs
-- Native Windows desktop UI plus a CLI for automation
-
-## Screens and workflow
-
-```text
-Import → parse → chunk → embed + index → retrieve → answer with citations
-```
-
-The active embedding profile is stored with the library. Rebuilding an embedding model creates a new namespace and publishes it only after validation. If retrieval does not produce sufficient evidence, RAGDB returns an explicit no-answer result instead of calling the chat model.
+*Open a citation to check the meeting time and location against the source. This native Qt screenshot shows the Chinese interface on `main` with fictional notes and a scripted answer. [Light](docs/media/citations-light.png) · [Dark](docs/media/citations-dark.png)*
 
 ## Quick start
 
-### Windows release
+| Goal | Start here | What you need |
+| --- | --- | --- |
+| Install the desktop app | [Windows x64 installer](#windows-x64-installer) | Online sign-in and a model provider |
+| Run the interface shown above | [Run from source](#run-from-source) | Python 3.11, [uv](https://docs.astral.sh/uv/), Git and a Supabase project |
+| Test retrieval first | [Offline trial](#offline-trial) | Source dependencies only. No account or model weights required. |
 
-Download the latest installer from the [Releases page](https://github.com/Qorq-byte/RAG-desktop/releases). The installer includes the application runtime but does not include model weights, Ollama, Tesseract, or API keys.
+> **Back up existing libraries first.** The current source upgrades older databases to SQLite schema 8 on first open. Use the original version to [create and verify a backup](docs/user-guide.md#全库备份与恢复). Keep the pre-upgrade copy for rollback. Avoid opening a migrated library with an older build.
+
+### Windows x64 installer
+
+Download the [v0.3.0 installer](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.3.0/RAGDB-0.3.0-windows-x64-setup.exe) and [SHA256 checksums](https://github.com/Qorq-byte/RAG-desktop/releases/download/v0.3.0/SHA256SUMS.txt). Verify the file, install it and open RAGDB from the Start menu. The installer includes Python and the authentication client settings. **The screenshots and new commands below reflect `main`.** See the [v0.3.0 release](https://github.com/Qorq-byte/RAG-desktop/releases/tag/v0.3.0) for the packaged features.
+
+The installer's initial configuration uses Ollama with `embeddinggemma:latest` for embeddings and `qwen2.5:7b` for chat. Start Ollama with those models installed or choose other providers in **个人账号 → 模型**. Model weights, Ollama, Tesseract and API keys are separate.
 
 ### Run from source
 
-Requirements are Python 3.11, [uv](https://docs.astral.sh/uv/), Git, and a supported model provider.
+Run these commands in PowerShell. Keep using the repository root as your working directory. Relative data paths and `.env` depend on it. The setup preserves any existing `config.local.toml`.
 
 ```powershell
 git clone https://github.com/Qorq-byte/RAG-desktop.git
 cd RAG-desktop
-uv sync --frozen
-Copy-Item config.example.toml config.toml
-uv run ragdb doctor
-uv run ragdb-gui
+uv sync --frozen --inexact
+if (-not (Test-Path -LiteralPath config.local.toml)) {
+    Copy-Item -LiteralPath config.example.toml -Destination config.local.toml
+}
+uv run --frozen --no-sync ragdb --config config.local.toml doctor --quick
 ```
 
-Configure the embedding and chat providers in the desktop Model settings page or in a local `config.toml`. API keys belong in the system credential store, environment variables, or a local `.env` file. Never commit secrets.
+### Offline trial
+
+From the project root, run a 16-query retrieval test on synthetic documents in a temporary library. The `--offline` option uses deterministic character hashes and skips reranking. This test does not generate answers. The report goes into a Git-ignored directory. Use a fresh filename each time.
+
+```powershell
+uv run --frozen --no-sync ragdb --config config.example.toml evaluate run .audit-work/first-run.json --offline
+```
+
+### Sign in and open the workbench
+
+1. In the `[auth]` section of `config.local.toml`, set your Supabase project `url` and public `publishable_key`. Enable email confirmation and include `{{ .Token }}` in the Magic Link email template. Keep `service_role` and secret keys out of the client. [Account setup](docs/user-guide.md#快速开始)
+2. Run the following commands. Press `End` or `Esc` on the welcome screen to go straight to sign-in. New users enter their email, verification code and password in that order. The workbench and library commands verify accounts online.
+
+```powershell
+uv run --frozen --no-sync ragdb --config config.local.toml doctor
+uv run --frozen --no-sync ragdb-gui --config config.local.toml
+```
+
+After signing in, press `Ctrl+7` to test embeddings and chat separately. The source example uses Sentence Transformers with `BAAI/bge-small-zh-v1.5`, which may download weights on first use. Local chat defaults to `qwen2.5:7b` at `http://127.0.0.1:11434`. Both roles can also use Ollama or an OpenAI-compatible service.
+
+## From documents to citations
+
+| Collections and sources | Model settings |
+| --- | --- |
+| [![Three indexed documents with preview and reindex controls in a narrow window](docs/acceptance/2026-12-19-ui/after-1-800.png)](docs/acceptance/2026-12-19-ui/after-1-800.png) | [![Independent chat provider, model and connection test controls](docs/acceptance/2026-12-19-ui/after-6-800.png)](docs/acceptance/2026-12-19-ui/after-6-800.png) |
+
+1. **Import.** Create a collection from **概览**. Add files, a directory or pasted text. RAGDB reads TXT, Markdown, PDF, DOCX, PPTX and selected source code formats. Tesseract OCR is optional for scans. You can also [import web pages, pull a public GitHub repository or watch a directory](docs/user-guide.md#网页仓库与目录同步).
+2. **Search.** Once the source shows **已索引**, try a phrase or a question in **检索**. Filter by tag, course or date. Select a result to inspect the matching text, location and scores. Reranking is optional.
+3. **Ask.** Check the collection above the input in **问答** and press `Enter`. If no passage passes the evidence checks, the app reports insufficient evidence. Stop or retry a response and revisit saved excerpts later. Switching collections changes the search scope. Choose **新会话** as well to exclude earlier chat history.
+4. **Review.** Open **学习产物** to generate summaries, outlines, notes, quizzes or flashcards and check their sources. [Study tools](docs/user-guide.md#学习内容生成)
+
+![Hybrid search with three results, a highlighted phrase, scores and a source in the details pane](docs/acceptance/2026-12-19-ui/after-2-1280.png)
+
+In a narrow window, `Ctrl+B` opens navigation and **详情** opens the source details. [More screenshots](docs/acceptance/2026-12-19-ui/) · [How the demo was recorded](docs/media/README.md)
 
 ## CLI example
 
+Sign in and configure embeddings first. Run the commands from the same directory with the same configuration. Only the last command needs a chat model.
+
 ```powershell
-uv run ragdb collection create ai-notes
-uv run ragdb ingest text "RAG retrieves evidence before generation." --collection ai-notes --title "RAG note"
-uv run ragdb search "evidence" --collection ai-notes
-uv run ragdb chat ask "How does RAG use retrieved evidence?" --collection ai-notes
-uv run ragdb task list --collection ai-notes
+uv run --frozen --no-sync ragdb --config config.local.toml auth status
+uv run --frozen --no-sync ragdb --config config.local.toml collection create astronomy
+uv run --frozen --no-sync ragdb --config config.local.toml ingest text "Saturday stargazing starts at 18:30 at the south gate of the planetarium." --collection astronomy --title "Stargazing guide"
+uv run --frozen --no-sync ragdb --config config.local.toml search "stargazing" --collection astronomy
+uv run --frozen --no-sync ragdb --config config.local.toml task list --collection astronomy
+uv run --frozen --no-sync ragdb --config config.local.toml chat ask "Where does Saturday stargazing start?" --collection astronomy
 ```
 
-Run `uv run ragdb --help` for the complete command tree. Advanced import, backup, index maintenance, metadata filtering, and evaluation workflows are documented in the [user guide](docs/user-guide.md).
+Use `uv run --frozen --no-sync ragdb --help` for the command tree. Place the global `--config` option before the subcommand. See the [user guide](docs/user-guide.md) for more examples.
 
-## Evaluation baseline
+## Models, data and troubleshooting
 
-The fixed `ragdb-learning-v1` dataset contains 16 labelled queries. The current offline baseline is `Recall@3 = 0.968750`, with mean query latency of `80.850 ms` and P95 latency of `113.201 ms`. The full report and reproduction command are in [the baseline acceptance record](docs/acceptance/2026-11-25-recall-and-scale.md).
+| Problem | What to check |
+| --- | --- |
+| Startup or sign-in failed | Run `doctor --quick` for a first check, then `doctor` to import dependencies. Test actual model connections in the settings page. |
+| A document or model changed | For an edited local file, choose **重新索引**. For a new embedding model, use [重建并切换](docs/user-guide.md#模型设置). The new index takes over after validation. |
+| A library looks empty | Check your account, working directory and `storage.data_dir`. Each account uses its own `accounts/<UUID>/` directory. The installer stores settings and data under `%LOCALAPPDATA%/RAGDB` by default. |
+| You need to move data or reclaim space | Use **任务与诊断** to [back up and restore to a new directory](docs/user-guide.md#全库备份与恢复) or [preview stale indexes](docs/user-guide.md#旧向量索引维护). Backups contain readable text. Store them privately. |
 
-## Privacy and security
+The database, vectors, history and logs stay on your machine. Cloud embedding providers receive text to embed. A cloud rebuild sends current passages from **all collections**. External chat providers may receive questions, history and evidence. Verify the endpoint and data scope first. Store API keys in the OS credential store, environment variables or a private `.env`. [Data handling](docs/user-guide.md#数据与隐私) · [Report a security issue privately](SECURITY.md)
 
-The SQLite database, Chroma index, imported cache, conversations, and logs are stored under the configured data directory. Selecting a cloud embedding or chat provider sends the relevant text and context to that provider. Review the [user guide](docs/user-guide.md) before enabling external services.
+## Retrieval evaluation
 
-Report security issues privately according to [SECURITY.md](SECURITY.md). Do not include credentials, signed URLs, private documents, or unredacted logs in public issues.
+[Five synthetic datasets](src/ragdb/evaluation_data/) contain 68 answerable and 16 unanswerable queries. The table compares `d6ad5ea` with the December 2026 evaluation build. The first two rows measure answerable queries.
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Recall at the keyword stage | 69.85% | 78.68% |
+| BGE source Recall@1 | 91.91% | 93.38% |
+| Unanswerable queries that passed evidence checks with BGE (lower is better) | 3/16 | 2/16 |
+
+Source Recall@3 was 100% in both versions with local BGE and Ollama embeddings. This benchmark covers retrieval and evidence selection on fixed inputs. Answer accuracy needs separate evaluation. Check that each cited passage supports the claim.
+
+[Methodology](docs/user-guide.md#检索质量评估) · [Per-dataset results](docs/acceptance/2026-12-19-project-optimization-metrics.json) · [Acceptance report](docs/acceptance/2026-12-19-project-optimization.md) · [Earlier baseline](docs/acceptance/2026-11-25-recall-and-scale.md)
 
 ## Development
 
+The [PySide6 desktop](src/ragdb/desktop/) and [Typer CLI](src/ragdb/cli.py) share [application services](src/ragdb/application/) through [ApplicationRuntime](src/ragdb/runtime.py). SQLite and FTS5 hold sources, conversations and the keyword index. Chroma stores vectors. Retrieval combines both rankings before optional reranking and evidence selection.
+
 ```powershell
-uv sync --frozen
-uv run pytest -q
-uv run python -m compileall -q src tests
+uv run --frozen --no-sync pytest -q
+uv run --frozen --no-sync python -m compileall -q src tests packaging scripts
 ```
 
-The project uses application services under `src/ragdb/application`, domain contracts under `src/ragdb/domain`, infrastructure adapters under `src/ragdb/infrastructure`, PySide6 pages under `src/ragdb/desktop`, and shared service wiring in `src/ragdb/runtime.py`.
-
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Community participation follows [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-
-## License
-
-RAGDB is released under the [MIT License](LICENSE).
+[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Project status](task_plan.md) · [MIT license](LICENSE)
 
 

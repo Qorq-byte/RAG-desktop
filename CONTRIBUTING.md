@@ -16,11 +16,13 @@ RAGDB targets Python 3.11.
 ```powershell
 git clone https://github.com/Qorq-byte/RAG-desktop.git
 cd RAG-desktop
-uv sync --frozen
-Copy-Item config.example.toml config.toml
+uv sync --frozen --inexact
+if (-not (Test-Path -LiteralPath config.local.toml)) {
+    Copy-Item -LiteralPath config.example.toml -Destination config.local.toml
+}
 ```
 
-Use isolated temporary data directories for tests. Do not run development commands against a personal library.
+Use an isolated test directory in `[storage]` and pass `--config config.local.toml` explicitly. The CLI reads this option before the subcommand. See [source setup](README.md#run-from-source) for authentication. Synthetic offline evaluations work without a login. Do not run development commands against a personal library.
 
 ## Making changes
 
@@ -36,8 +38,8 @@ Use isolated temporary data directories for tests. Do not run development comman
 Run the checks that match your change. Before opening a pull request, run the full suite when practical.
 
 ```powershell
-uv run pytest -q
-uv run python -m compileall -q src tests
+uv run --frozen --no-sync pytest -q
+uv run --frozen --no-sync python -m compileall -q src tests
 git diff --check
 ```
 

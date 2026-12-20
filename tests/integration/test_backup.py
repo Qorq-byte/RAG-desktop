@@ -1,6 +1,5 @@
 import hashlib
 import json
-import sqlite3
 from zipfile import ZipFile, ZIP_DEFLATED
 
 import pytest
